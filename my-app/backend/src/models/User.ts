@@ -1,35 +1,60 @@
-// export interface IBaseRepository<T> {
-//   find(id: string): Promise<T | null>;
-//   findAll(): Promise<T[]>;
-//   create(item: Omit<T, 'id' | 'createdAt' | 'updatedAt'>): Promise<T>;
-//   update(id: string, item: Partial<T>): Promise<T | null>;
-//   delete(id: string): Promise<boolean>;
-// }
-
-import { IImages } from "./Images";
+import { IImages, ImageResponseDTO } from "./Images";
 
 // Core database entity shape
 export interface IUser {
   id: string;
   name: string;
   email: string;
-  password: string;
+  password: string | null; // null for OAuth-only accounts
   role: string | null;
   status: string | null;
-  verificationCode: string | null;
+  is_activated: boolean;
+  auth_method: string | null;
+  verificationCode: string | null; // stores an HMAC hash, never the raw OTP
   codeExpiry: Date | null;
+  verificationAttempts: number;
+  passwordResetTokenHash: string | null;
+  passwordResetExpiry: Date | null;
   profileImageId: string | null;
-  profileImage: IImages;
+  profileImage: ImageResponseDTO | null; // was non-nullable although profileImageId is nullable
   createdAt: Date;
 }
 
-// Request payload shape for creating a user (Omits system-generated fields)
-export type CreateUserDTO = Omit<
+/**
+ * Responses are WHITELISTS (Pick), not blacklists (Omit). With Omit, every new
+ * sensitive column added to IUser leaks to clients by default; with Pick it
+ * stays private until someone deliberately exposes it.
+ */
+export type UserResponseDTO = Pick<
   IUser,
-  "id" | "createdAt" | "role" | "status" | "profileImageId" | "profileImage"
+  "id" | "name" | "email" | "role" | "status" | "createdAt" | "profileImage"
 >;
 
-// Response payload shape sent to the client (Hides sensitive credentials)
+export type UserProfileResponseDTO = UserResponseDTO;
+
+/** INTERNAL ONLY: contains the password hash and OTP hash. Never send to clients. */
+export type UserAuthRecordDTO = Pick<
+  IUser,
+  | "id" | "name" | "email" | "password" | "role" | "status" | "is_activated"
+  | "verificationCode" | "codeExpiry" | "verificationAttempts" | "createdAt" | "profileImage"
+>;
+/** @deprecated kept for backwards compatibility */
+export type UserOTPResponseDTO = UserAuthRecordDTO;
+
+export type CreateUserDTO = {
+  name: string;
+  email: string;
+  password: string; // already hashed
+  verificationCode: string; // already hashed
+  codeExpiry: Date;
+};
+
+/** Input for profile updates: fields are genuinely optional. */
+export type UpdateUserDTO = {
+  id: string;
+  name?: string;
+  email?: string;
+};
 
 export type UpdateUserResponseDTO = {
   id: string;
@@ -42,26 +67,6 @@ export type UserStatusResponseDTO = {
   status: string;
 };
 
-export type UserProfileResponseDTO = Omit<
-  IUser,
-  | "password"
-  | "verificationCode"
-  | "codeExpiry"
-  | "profileImage"
-  | "profileImageId"
->;
-
-export type UserResponseDTO = Omit<
-  IUser,
-  | "profileImageId"
-  | "profileImage"
-  | "password"
-  | "verificationCode"
-  | "codeExpiry"
->;
-
-export type UserOTPResponseDTO = Omit<IUser, "profileImageId" | "profileImage">;
-
 export type AuthUserResponseDTO = {
   user: UserResponseDTO;
   token: string;
@@ -70,5 +75,10 @@ export type AuthUserResponseDTO = {
 export type ThirdPartyDTO = {
   name: string;
   email: string;
-  method: string;
+  method: "github" | "google";
 };
+
+export const USER_SELECT = {
+  id: true,
+  name: true,
+}

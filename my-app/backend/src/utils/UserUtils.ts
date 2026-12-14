@@ -1,51 +1,46 @@
-export function isValidUUID(uuid: string) {
-  const uuidRegex =
-    /^[0-9A-F]{8}-[0-9A-F]{4}-[1-5][0-9A-F]{3}-[89AB][0-9A-F]{3}-[0-9A-F]{12}$/i;
-  return uuidRegex.test(uuid);
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Anchored (^...$). The original was unanchored, so "ok@x.com<script>" passed.
+const EMAIL_REGEX = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+
+// Unicode letters, marks, spaces, apostrophe, dot, hyphen. Supports names such as
+// "Anjali Sharma", "José", "O'Brien", "Jean-Luc".
+const NAME_REGEX = /^[\p{L}\p{M}][\p{L}\p{M}\s'.-]*$/u;
+
+const MAX_PASSWORD_BYTES = 72; // bcrypt silently truncates beyond 72 bytes
+
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+export const normalizeName = (name: string): string => name.trim().replace(/\s+/g, " ");
+
+export function isValidUUID(uuid: unknown): uuid is string {
+  return typeof uuid === "string" && UUID_REGEX.test(uuid);
 }
 
-export function isValidEmail(email: string) {
-  const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
-
-  if (!email || email.length < 6) {
-    return false;
-  }
-
-  if (!emailRegex.test(email)) {
-    return false;
-  }
-
-  return true;
+export function isValidEmail(email: unknown): email is string {
+  return (
+    typeof email === "string" &&
+    email.length >= 6 &&
+    email.length <= 254 &&
+    EMAIL_REGEX.test(email)
+  );
 }
 
-export function isValidPassword(password: string) {
-  const passwordRegex = /^[\w]{8,}/;
-
-  if (!password || password.length < 8) {
-    return false;
-  }
-
-  if (!passwordRegex.test(password)) {
-    return false;
-  }
-
-  return true;
+/**
+ * Length-based policy (NIST 800-63B): any characters allowed, 8..72 bytes.
+ * The old /^[\w]{8,}/ rejected symbols and spaces, which weakens passwords.
+ */
+export function isValidPassword(password: unknown): password is string {
+  return (
+    typeof password === "string" &&
+    password.length >= 8 &&
+    Buffer.byteLength(password, "utf8") <= MAX_PASSWORD_BYTES
+  );
 }
 
-export function isValidName(name: string) {
-  const nameRegex = /^[a-zA-Z\s]+$/;
-
-  if (!name || name.trim().length === 0) {
-    return false;
-  }
-
-  if (name.length < 3) {
-    return false;
-  }
-
-  if (!nameRegex.test(name)) {
-    return false;
-  }
-
-  return true;
+export function isValidName(name: unknown): name is string {
+  if (typeof name !== "string") return false;
+  const n = normalizeName(name);
+  return n.length >= 2 && n.length <= 100 && NAME_REGEX.test(n);
 }

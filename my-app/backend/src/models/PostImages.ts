@@ -1,4 +1,4 @@
-import { IImages } from "./Images";
+import { ImageResponseDTO } from "./Images";
 import { IPost } from "./Post";
 
 export interface IPostImages {
@@ -7,8 +7,8 @@ export interface IPostImages {
   postId: string;
   postedAt: Date;
   post: IPost;
-  image: IImages;
+  image: ImageResponseDTO;
 }
 
 // PostImages Response DTO
-export type PostImageResponseDTO = Omit<IPostImages, "post" | "image">;
+export type PostImageResponseDTO = Pick<IPostImages, "id" | "image">;

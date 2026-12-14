@@ -12,4 +12,4 @@ export interface IImages {
 
 
 // Image Response DTO
-export type ImageResponseDTO = Omit<IImages, "user" | "postImages">;
+export type ImageResponseDTO = Pick<IImages, "id" | "url" | "uploadedAt">;

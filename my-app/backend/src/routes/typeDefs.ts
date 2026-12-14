@@ -37,6 +37,7 @@ export const typeDefs = gql`
     name: String
     email: String
     createdAt: String
+    profileImage: ImagePayload
     status: String
   }
 
@@ -78,6 +79,11 @@ export const typeDefs = gql`
     createdAt: DateTime
     author: User
     postImages: [PostImage]
+  }
+
+  type PostPayload {
+     nextCursor: String
+     posts: [Post]
   }
 
   type InfinitePostPayload {
@@ -231,6 +237,11 @@ export const typeDefs = gql`
     count: Int!
   }
 
+  type ProfileImageUpload {
+    response: String
+    url: String
+  }
+
   type Query {
     # User Query
 
@@ -241,7 +252,7 @@ export const typeDefs = gql`
     searchUser(name: String!): [User]
 
     # Post Query
-    getPostsByUserId(userId: String!): [Post]
+    getPostsByUserId(userId: String!): PostPayload
 
     getPostByPostId(postId: String!): Post
 
@@ -315,6 +326,8 @@ export const typeDefs = gql`
     resetPassword(userId: String, password: String!): UserOTPPayload
 
     updateProfile(input: ProfileInput): ProfilePayload
+
+    updateProfileImage(image: String!): ProfileImageUpload
 
     # Post Mutation
     createPost(input: PostInput!): Post

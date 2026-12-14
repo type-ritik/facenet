@@ -12,16 +12,12 @@ export class FriendshipRepository implements IFriendshipRepository {
     data: CreateFriendshipDTO,
   ): Promise<{ response: string }> {
     try {
-      console.log("Hello world");
       await this.prisma.friendship.create({
         data: {
           follower: data.follower,
           following: data.following,
         },
       });
-
-      console.log("frienship created");
-
       return {
         response: `Friendship created successfully.`,
       };
@@ -40,8 +36,16 @@ export class FriendshipRepository implements IFriendshipRepository {
           following: userId,
         },
         include: {
-          followers: true,
-          followings: true,
+          followers: {
+            include: {
+              profileImage: true,
+            }
+          },
+          followings: {
+            include: {
+              profileImage: true,
+            }
+          },
         },
       });
 
@@ -61,8 +65,16 @@ export class FriendshipRepository implements IFriendshipRepository {
           follower: userId,
         },
         include: {
-          followers: true,
-          followings: true,
+          followers: {
+            include: {
+              profileImage: true,
+            }
+          },
+          followings: {
+            include: {
+              profileImage: true,
+            }
+          },
         },
       });
 
