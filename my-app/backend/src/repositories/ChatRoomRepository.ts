@@ -97,7 +97,6 @@ export class ChatRoomRepository implements IChatRoomRepository {
                   status: true,
                   profileImage: {
                     select: {
-                      id: true,
                       url: true,
                     },
                   },

@@ -6,7 +6,7 @@ export const resolvers = {
   User: {
     status: async ({ id }) => {
       return (await presenceService.isUserOnline(id)) ? "online" : "offline";
-    },
+    }
   },
   Query: {
     // User Query
@@ -45,7 +45,7 @@ export const resolvers = {
     ) => {
       if (!user.id) throw new Error("Unauthorized Entity");
 
-      return services.post.retriveEntirePostsOfAuthor(userId);
+      return await services.post.retriveEntirePostsOfAuthor(userId);
     },
 
     getPostByPostId: async (
@@ -338,6 +338,12 @@ export const resolvers = {
       return services.user.updateProfile({ ...input, id: user.id });
     },
 
+    updateProfileImage: async (parent: null, {image}, {user, services}: GraphQLContext) => {
+      if(!user.id) throw new Error("Unauthorized user");
+
+      return services.user.updateProfileImage(user.id, image);
+    },
+
     codeVerification: async (
       parent: null,
       { email, OTP },
@@ -362,7 +368,7 @@ export const resolvers = {
     ) => {
       if (!user.id) throw new Error("Unauthorized Entity");
 
-      return await services.post.createPost({ ...input, authorId: user.id });
+      return await services.post.createPost(user.id, input);
     },
 
     editPost: async (
@@ -372,7 +378,7 @@ export const resolvers = {
     ) => {
       if (!user.id) throw new Error("Unauthorized Entity");
 
-      return services.post.updatePost(input);
+      return services.post.updatePost(input.id, user.id, input);
     },
 
     // FRIEND_REQUEST Mutation

@@ -1,12 +1,12 @@
 export class Mailer {
-  private readonly apiUrl = "https://brevo.com";
+  private readonly apiUrl = "https://api.brevo.com/v3/smtp/email";
   private readonly apiKey = process.env.BREVO_API_KEY;
   private readonly senderEmail = process.env.NO_REPLY_USER_EMAIL;
 
   async serverStart() {
     if (!this.apiKey || !this.senderEmail) {
       console.warn(
-        "Mail Server warning: BREVO_API_KEY or NO_REPLY_USER_EMAIL is missing."
+        "Mail Server warning: BREVO_API_KEY or NO_REPLY_USER_EMAIL is missing.",
       );
       return;
     }
@@ -54,11 +54,15 @@ export class Mailer {
   }
 
   async sendCode(toEmail: string, OTP: string) {
-    return await this.sendRequest({
-      toEmail,
-      subject: "Verify your Email Address",
-      html: `Your verification code is <b>${OTP}</b>. It will expire in 15 minutes.`,
-    });
+    try {
+      return await this.sendRequest({
+        toEmail,
+        subject: "Verify your Email Address",
+        html: `Your verification code is <b>${OTP}</b>. It will expire in 15 minutes.`,
+      });
+    } catch (error) {
+      console.log(error);
+    }
   }
 
   async sendSuccessMessage(toEmail: string) {

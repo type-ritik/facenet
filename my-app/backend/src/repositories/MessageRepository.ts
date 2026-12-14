@@ -20,7 +20,17 @@ export class MessageRepository implements IMessageRepository {
             chatRoomId: data.chatRoomId,
           },
           include: {
-            sender: true,
+            sender: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                status: true,
+                profileImage: true,
+                createdAt: true,
+                role: true,
+              }
+            },
           },
         }),
         this.prisma.chatRoom.update({
@@ -78,7 +88,17 @@ export class MessageRepository implements IMessageRepository {
       return this.prisma.message.findMany({
         where: { chatRoomId },
         include: {
-          sender: true,
+          sender: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+              createdAt: true,
+              status: true,
+              profileImage: true
+            }
+          },
         },
       });
     } catch (error) {

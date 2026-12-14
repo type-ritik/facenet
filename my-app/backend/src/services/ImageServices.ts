@@ -13,8 +13,6 @@ export class ImageServices {
       folder: "images",
     });
 
-    console.log(imagePayload.secure_url);
-
     const payload = await this.imageRepository.create(
       imagePayload.secure_url,
       userId,

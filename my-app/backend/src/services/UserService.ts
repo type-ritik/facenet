@@ -1,315 +1,347 @@
-import { Mailer } from "../config/mailConfig";
+import { randomBytes } from "crypto";
+import fileTypeChecker from "file-type-checker"
+import { cloudinary } from "../config/couldinary";
 import {
-  githubAccessToken,
-  githubEmailInfo,
-  githubProfileInfo,
-  oAuth2Client,
-} from "../config/oAuthConfig";
+  AppError, ConflictError, ForbiddenError, InternalError, NotFoundError,
+  ServiceUnavailableError, TooManyRequestsError, UnauthorizedError, ValidationError,
+} from "../errors/AppError";
+import { Mailer } from "../config/mailConfig";
+import { githubAccessToken, githubEmailInfo, githubProfileInfo, oAuth2Client } from "../config/oAuthConfig";
 import { PasswordEncoder } from "../config/PasswordEncoder";
 import {
-  AuthUserResponseDTO,
-  UpdateUserResponseDTO,
-  UserProfileResponseDTO,
-  UserResponseDTO,
+  AuthUserResponseDTO, UpdateUserDTO, UpdateUserResponseDTO,
+  UserAuthRecordDTO, UserProfileResponseDTO, UserResponseDTO,
 } from "../models/User";
 import { IUserRepository } from "../repositories/IUserRepository";
 import { JwtToken } from "../utils/JwtToken";
 import {
-  generateExpiryTime,
-  generateVerificationCode,
+  RESET_TOKEN_TTL_MINUTES, generateExpiryTime, generateResetToken,
+  generateVerificationCode, hashSecret, safeEqual,
 } from "../utils/OTPGeneratorUtils";
-import { isValidEmail, isValidName, isValidPassword } from "../utils/UserUtils";
+import {
+  isValidEmail, isValidName, isValidPassword, normalizeEmail, normalizeName,
+} from "../utils/UserUtils";
+
+const MAX_OTP_ATTEMPTS = 5;
+const OTP_FORMAT = /^\d{6}$/;
+const RESET_TOKEN_FORMAT = /^[a-f0-9]{64}$/;
+const GENERIC_OTP_ERROR = "Invalid or expired verification code.";
+const GENERIC_LOGIN_ERROR = "Invalid email or password.";
 
 export class UserService {
-  // Rely strictly on the interface contract, NOT the concrete class execution details
-  private jwtToken = new JwtToken();
-  private mailer = new Mailer();
+  /** Used to burn the same CPU time when the email doesn't exist (anti timing-enumeration). */
+  private readonly dummyHash: Promise<string>;
+
   constructor(
-    private userRepository: IUserRepository,
-    private passwordEncoder: PasswordEncoder,
-  ) {}
+    private readonly userRepository: IUserRepository,
+    private readonly passwordEncoder: PasswordEncoder,
+    // Injected (with defaults) so they can be mocked in tests.
+    private readonly jwtToken: JwtToken = new JwtToken(),
+    private readonly mailer: Mailer = new Mailer(),
+  ) {
+    this.dummyHash = Promise.resolve(this.passwordEncoder.hashing(randomBytes(16).toString("hex")));
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  private toPublicUser(u: UserAuthRecordDTO): UserResponseDTO {
+    const { id, name, email, role, status, createdAt, profileImage } = u;
+    return { id, name, email, role, status, createdAt, profileImage };
+  }
+
+  private issueSession(user: UserResponseDTO): AuthUserResponseDTO {
+    // TODO: derive `admin` from user.role once roles are finalised.
+    return { user, token: this.jwtToken.generate({ id: user.id, admin: false }) };
+  }
+
+  /** Side-effect emails must not fail (or slow down) an operation that already succeeded. */
+  private notify(label: string, task: Promise<unknown> | undefined): void {
+    void Promise.resolve(task).catch((err) =>
+      console.error(`[Mail:${label}]`, err instanceof Error ? err.message : "failed"),
+    );
+  }
+
+  private oauthFailure(provider: string, error: unknown): never {
+    if (error instanceof AppError) throw error;
+    // Internal/provider messages can leak details: log them, return a generic one.
+    console.error(`[${provider} Auth Error]`, error instanceof Error ? error.message : "unknown");
+    throw new UnauthorizedError(`${provider} authentication failed.`);
+  }
+
+  // ------------------------------------------------------------------ profile
 
   public async retriveProfile(userId: string): Promise<UserProfileResponseDTO> {
     const user = await this.userRepository.extractData(userId);
-
+    if (!user) throw new NotFoundError("User not found.");
     return user;
   }
 
-  public async registerUser(
-    name: string,
-    email: string,
-    password: string,
-  ): Promise<{ status: string }> {
-    if (!isValidName(name)) {
-      throw new Error("Invalid Name! Please provide a valid name.");
+  public async updateProfile(data: UpdateUserDTO): Promise<UpdateUserResponseDTO> {
+    if (!data.id) throw new UnauthorizedError("Unauthorized user.");
+
+    // Whitelist fields: callers can't smuggle in role/password/etc.
+    const patch: UpdateUserDTO = { id: data.id };
+
+    if (data.name !== undefined) {
+      if (!isValidName(data.name)) throw new ValidationError("Invalid name.");
+      patch.name = normalizeName(data.name);
+    }
+    if (data.email !== undefined) {
+      const email = normalizeEmail(data.email);
+      if (!isValidEmail(email)) throw new ValidationError("Invalid email.");
+      patch.email = email;
+    }
+    if (patch.name === undefined && patch.email === undefined) {
+      throw new ValidationError("Nothing to update.");
     }
 
-    if (!isValidEmail(email)) {
-      throw new Error("Invalid Email! Please provide a valid email address.");
-    }
-
-    if (!isValidPassword(password)) {
-      throw new Error("Invalid Password! Please provide a valid password.");
-    }
-
-    const existingUser = await this.userRepository.isEmailExists(email);
-    if (existingUser) throw new Error("Email already taken");
-
-    const hashedPassword = this.passwordEncoder.hashing(password);
-
-    const OTP = generateVerificationCode();
-    const otpExpireTime = generateExpiryTime();
-
-    await this.userRepository.create({
-      name,
-      email,
-      password: hashedPassword,
-      verificationCode: OTP,
-      codeExpiry: otpExpireTime,
-    });
-
-    const otpSend = await this.mailer.sendCode(email, OTP);
-
-    if (!otpSend) throw new Error("Server Error");
-
-    return {
-      status: "OTP send.",
-    };
-  }
-
-  public async verifyOTP(
-    email: string,
-    OTP: string,
-  ): Promise<AuthUserResponseDTO> {
     try {
-      // Retrive user data
-      const newUser = await this.userRepository.findByEmail(email);
-      const newDate = new Date();
-      const date = new Date(newUser.codeExpiry);
-
-      if (newDate > date) {
-        throw new Error("Expired OTP. Try again!");
-      }
-
-      if (newUser.verificationCode.localeCompare(OTP)) {
-        throw new Error("Invalid OTP. Try again!");
-      }
-
-      // Update user verification
-      const user = await this.userRepository.confirmOTP(newUser.email);
-
-      // Generate token
-      const token = this.jwtToken.generate({ id: user.id, admin: false });
-
-      if (!token) {
-        console.log("Failed to generate token");
-        throw new Error("Server error");
-      }
-
-      // Verification successful message -> email
-      const sendMail = await this.mailer.sendSuccessMessage(user.email);
-
-      if (!sendMail) {
-        console.log("Failed to send email");
-        throw new Error("Server error");
-      }
-
-      // Response
-      return {
-        user,
-        token,
-      };
+      return await this.userRepository.update(patch);
     } catch (error) {
-      console.log("[User Verification Error]:", error.message);
+      if (error instanceof ConflictError) throw new ConflictError("Email already in use.");
       throw error;
     }
   }
 
-  public async requestForPasswordReset(
-    userId: string,
-  ): Promise<{ status: string }> {
-    const user = await this.userRepository.findById(userId);
-    const resetLink = `${process.env.CLIENT_API_URL}/${userId}/password_reset`;
+  public async updateProfileImage(userId: string, image: string): Promise<{response: string}> {
+      // Strip the data URI prefix (e.g., "data:image/png;base64,") if present
+    const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
 
-    await this.mailer.sendResetPasswordLink(user.name, user.email, resetLink);
+    // Convert the Base64 string into a Buffer for magic-byte validation
+    const imageBuffer = Buffer.from(base64Data, "base64");
 
-    return {
-      status: "Reset password link send to your email.",
-    };
-  }
+    // Validate the file type using the Buffer
+    const acceptedTypes = ["png", "jpeg"];
+    const fileIsValid = fileTypeChecker.validateFileType(imageBuffer, acceptedTypes);
 
-  public async resetPassword(
-    userId: string,
-    password: string,
-  ): Promise<{ status: string }> {
-    const hashedPassword = this.passwordEncoder.hashing(password);
-    const user = await this.userRepository.resetPassword(
-      userId,
-      hashedPassword,
-    );
-
-    if (!user) {
-      throw new Error("Failed to reset password. Please try again.");
+    if (!fileIsValid) {
+      throw new ValidationError("Invalid Image extension, accepted only png, jpeg, jpg");
     }
 
-    await this.mailer.sendResetPasswordSuccessMessage(user.name, user.email);
+    // Ensure Cloudinary receives a valid data URI string
+    const uploadPayload = image.startsWith("data:")
+      ? image
+      : `data:image/jpeg;base64,${base64Data}`;
 
-    return {
-      status: "Password reset successful.",
-    };
-  }
+    const generateImageUrl = await cloudinary.uploader.upload(uploadPayload, {
+      folder: "profile",
+    });
 
-  public async validateUser(
-    email: string,
-    password: string,
-  ): Promise<AuthUserResponseDTO> {
-    if (!isValidEmail(email)) {
-      throw new Error("Invalid Email.");
-    }
-
-    if (!isValidPassword(password)) {
-      throw new Error("Invalid Password.");
-    }
-
-    const existingUser = await this.userRepository.findByEmail(email);
-    if (!existingUser) throw new Error("Email is not match");
-
-    const validPassword = this.passwordEncoder.comparing(
-      password,
-      existingUser.password,
-    );
-    if (!validPassword) throw new Error("Password is not match.");
-
-    const token = this.jwtToken.generate({ id: existingUser.id, admin: false });
-
-    return {
-      user: existingUser,
-      token,
-    };
-  }
-
-  public async updateProfile(
-    data: UpdateUserResponseDTO,
-  ): Promise<UpdateUserResponseDTO> {
-    if (!data.id) {
-      throw new Error("Unauthorized user.");
-    }
-
-    if (data.email && data.name) {
-      if (!isValidName(data.name)) {
-        throw new Error("Invalid Name.");
-      }
-
-      if (!isValidEmail(data.email)) {
-        throw new Error("Invalid Email.");
-      }
-
-      return this.userRepository.update(data);
-    } else if (data.name) {
-      if (!isValidName(data.name)) {
-        throw new Error("Invalid Name.");
-      }
-
-      return this.userRepository.update(data);
-    } else {
-      if (!isValidEmail(data.email)) {
-        throw new Error("Invalid Email.");
-      }
-
-      return this.userRepository.update(data);
-    }
-
-    return this.userRepository.update(data);
-  }
-
-  public async github(gitToken: string): Promise<AuthUserResponseDTO> {
     try {
-      // Fetch the access token
-      const accessToken = await githubAccessToken(gitToken);
-
-      // Error github reject the code
-      if (!accessToken) {
-        throw new Error("Failed to retrieve access token from GitHub");
-      }
-
-      // Fetch public profile info
-      const profileData = await githubProfileInfo(accessToken);
-      console.log(profileData);
-
-      // Primary email
-      const primaryEmail = await githubEmailInfo(accessToken);
-      console.log(primaryEmail);
-
-      // insert user data
-      const user = await this.userRepository.createViaThirdParty({
-        name: profileData.name,
-        email: primaryEmail,
-        method: "github",
-      });
-
-      const token = this.jwtToken.generate({ id: user.id, admin: false });
-
-      if (!token) {
-        console.log("Failed to generate token.");
-        throw new Error("Server failed to load.");
-      }
-
-      return {
-        user,
-        token,
-      };
-    } catch (error) {
-      console.log("[GitHub Auth Error]:", error.message);
-      throw new Error(error.message);
+      return await this.userRepository.updateProfileImage(userId, generateImageUrl.secure_url);
+    } catch(error) {
+      console.log("Upload Error", error.message);
+      throw new Error("Server Error")
     }
-  }
 
-  public async google(googleToken: string): Promise<AuthUserResponseDTO> {
-    try {
-      // Get the tokens form the authorization code
-      const { tokens } = await oAuth2Client.getToken(googleToken);
-
-      oAuth2Client.setCredentials(tokens); // Set credentials for future requests
-
-      if (tokens.id_token) {
-        const ticket = await oAuth2Client.verifyIdToken({
-          idToken: tokens.id_token,
-          audience: process.env.GOOGLE_API_CLIENT_ID,
-        });
-
-        const payload = ticket.getPayload();
-
-        const user = await this.userRepository.createViaThirdParty({
-          name: payload.name,
-          email: payload.email,
-          method: "google",
-        });
-
-        const token = this.jwtToken.generate({ id: user.id, admin: false });
-
-        if (!token) {
-          throw new Error("Server error.");
-        }
-
-        return {
-          user,
-          token,
-        };
-      }
-    } catch (error) {
-      console.log("[Google Auth Error]:", error.message);
-      throw new Error(error.message);
-    }
   }
 
   public async search(name: string): Promise<UserResponseDTO[]> {
+    const query = typeof name === "string" ? name.trim() : "";
+    if (query.length < 2 || query.length > 100) {
+      throw new ValidationError("Search query must be 2-100 characters.");
+    }
+    return this.userRepository.findByName(query, 20);
+  }
+
+  // --------------------------------------------------------------- registration
+
+  public async registerUser(name: string, rawEmail: string, password: string): Promise<{ status: string }> {
+    const email = normalizeEmail(typeof rawEmail === "string" ? rawEmail : "");
+
+    if (!isValidName(name)) throw new ValidationError("Invalid name. Please provide a valid name.");
+    if (!isValidEmail(email)) throw new ValidationError("Invalid email. Please provide a valid email address.");
+    if (!isValidPassword(password)) throw new ValidationError("Invalid password. Use 8-72 characters.");
+
+    if (await this.userRepository.isEmailExists(email)) {
+      // Trade-off: explicit message is friendlier but reveals registration; rate-limit this route.
+      throw new ConflictError("Email already taken.");
+    }
+
+    const [hashedPassword, otp] = [this.passwordEncoder.hashing(password), generateVerificationCode()];
+
+    // The unique index on email is the real guard against two simultaneous sign-ups;
+    // the repository maps its violation (P2002) to ConflictError.
+    const user = await this.userRepository.create({
+      name: normalizeName(name),
+      email,
+      password: hashedPassword,
+      verificationCode: hashSecret(otp), // store the hash, email the raw code
+      codeExpiry: generateExpiryTime(),
+    });
+
+    const sent = await Promise.resolve(this.mailer.sendCode(email, otp)).catch(() => false);
+    if (!sent) {
+      // Compensate: otherwise the email is stuck "taken" by an account nobody can verify.
+      await this.userRepository.delete(user.id).catch(() => undefined);
+      throw new ServiceUnavailableError("Could not send verification email. Please try again.");
+    }
+
+    return { status: "OTP sent." };
+  }
+
+  public async resendOTP(rawEmail: string): Promise<{ status: string }> {
+    const email = normalizeEmail(typeof rawEmail === "string" ? rawEmail : "");
+    if (!isValidEmail(email)) throw new ValidationError("Invalid email.");
+
+    const user = await this.userRepository.findByEmail(email);
+    if (user && !user.is_activated) {
+      const otp = generateVerificationCode();
+      await this.userRepository.setVerificationCode(email, hashSecret(otp), generateExpiryTime());
+      this.notify("resendOTP", this.mailer.sendCode(email, otp));
+    }
+    // Same response whether or not the account exists.
+    return { status: "If the account exists and is unverified, a new code was sent." };
+  }
+
+  public async verifyOTP(rawEmail: string, otp: string): Promise<AuthUserResponseDTO> {
+    const email = normalizeEmail(typeof rawEmail === "string" ? rawEmail : "");
+    if (!isValidEmail(email) || typeof otp !== "string" || !OTP_FORMAT.test(otp)) {
+      throw new ValidationError(GENERIC_OTP_ERROR);
+    }
+
+    // Original crashed with a TypeError when the email didn't exist (null.codeExpiry).
+    const record = await this.userRepository.findByEmail(email);
+    if (!record || !record.verificationCode || !record.codeExpiry || record.codeExpiry.getTime() < Date.now()) {
+      throw new ValidationError(GENERIC_OTP_ERROR);
+    }
+
+    // Increment BEFORE comparing so parallel guesses can't exceed the limit.
+    const attempts = await this.userRepository.incrementOtpAttempts(email);
+    if (attempts > MAX_OTP_ATTEMPTS) {
+      throw new TooManyRequestsError("Too many attempts. Please request a new code.");
+    }
+
+    // Constant-time comparison of hashes (localeCompare is neither constant-time nor meant for secrets).
+    if (!safeEqual(hashSecret(otp), record.verificationCode)) {
+      throw new ValidationError(GENERIC_OTP_ERROR);
+    }
+
+    const user = await this.userRepository.confirmOTP(email, record.verificationCode);
+    if (!user) throw new ValidationError(GENERIC_OTP_ERROR);
+
+    this.notify("verifySuccess", this.mailer.sendSuccessMessage(user.email));
+    return this.issueSession(user);
+  }
+
+  // ---------------------------------------------------------------------- login
+
+  public async validateUser(rawEmail: string, password: string): Promise<AuthUserResponseDTO> {
+    const email = normalizeEmail(typeof rawEmail === "string" ? rawEmail : "");
+    if (!isValidEmail(email) || !isValidPassword(password)) {
+      throw new UnauthorizedError(GENERIC_LOGIN_ERROR);
+    }
+
+    const record = await this.userRepository.findByEmail(email);
+
+    // Always run one hash comparison, even for unknown emails, so response time doesn't leak existence.
+    const hashToCompare = record?.password ?? (await this.dummyHash);
+    const passwordOk = this.passwordEncoder.comparing(password, hashToCompare);
+
+    if (!record || !record.password || !passwordOk) {
+      throw new UnauthorizedError(GENERIC_LOGIN_ERROR);
+    }
+    if (!record.is_activated) {
+      // Checked after the password so it can't be used to probe which emails exist.
+      throw new ForbiddenError("Please verify your email before logging in.");
+    }
+
+    // The original returned the raw DB row: password hash + OTP went to the client.
+    return this.issueSession(this.toPublicUser(record));
+  }
+
+  // -------------------------------------------------------------- password reset
+
+  public async requestForPasswordReset(rawEmail: string): Promise<{ status: string }> {
+    const email = normalizeEmail(typeof rawEmail === "string" ? rawEmail : "");
+    if (!isValidEmail(email)) throw new ValidationError("Invalid email.");
+
+    const clientUrl = process.env.CLIENT_API_URL;
+    if (!clientUrl) {
+      console.error("[Config] CLIENT_API_URL is not set");
+      throw new InternalError();
+    }
+
+    const token = generateResetToken();
+    const user = await this.userRepository.setPasswordResetToken(
+      email,
+      hashSecret(token), // DB stores only the hash
+      generateExpiryTime(RESET_TOKEN_TTL_MINUTES),
+    );
+
+    if (user) {
+      const link = `${clientUrl}/password_reset?token=${token}`;
+      this.notify("resetLink", this.mailer.sendResetPasswordLink(user.name, user.email, link));
+    }
+
+    // Identical response either way (prevents account enumeration).
+    return { status: "If that email is registered, a reset link has been sent." };
+  }
+
+  public async resetPassword(token: string, password: string): Promise<{ status: string }> {
+    if (typeof token !== "string" || !RESET_TOKEN_FORMAT.test(token)) {
+      throw new ValidationError("Invalid or expired reset link.");
+    }
+    if (!isValidPassword(password)) throw new ValidationError("Invalid password. Use 8-72 characters.");
+
+    const hashedPassword = this.passwordEncoder.hashing(password);
+    const user = await this.userRepository.resetPasswordWithToken(hashSecret(token), hashedPassword);
+    if (!user) throw new ValidationError("Invalid or expired reset link.");
+
+    this.notify("resetSuccess", this.mailer.sendResetPasswordSuccessMessage(user.name, user.email));
+    return { status: "Password reset successful." };
+  }
+
+  // ---------------------------------------------------------------------- OAuth
+
+  public async github(code: string): Promise<AuthUserResponseDTO> {
     try {
-      const payload = await this.userRepository.findByName(name);
-      console.log(payload);
-      return payload;
+      const accessToken = await githubAccessToken(code);
+      if (!accessToken) throw new UnauthorizedError("GitHub authentication failed.");
+
+      // Independent requests: run in parallel. (Also removed console.log of profile/email PII.)
+      const [profile, primaryEmail] = await Promise.all([
+        githubProfileInfo(accessToken),
+        githubEmailInfo(accessToken),
+      ]);
+
+      // Make sure githubEmailInfo returns the primary AND verified email.
+      const email = typeof primaryEmail === "string" ? normalizeEmail(primaryEmail) : "";
+      if (!isValidEmail(email)) throw new UnauthorizedError("No verified primary email on GitHub account.");
+
+      const name = normalizeName(profile?.name ?? "").slice(0, 100) || email.split("@")[0];
+
+      const user = await this.userRepository.createViaThirdParty({ name, email, method: "github" });
+      return this.issueSession(user);
     } catch (error) {
-      console.log("User Service error", error);
-      throw new Error("❌ Database error");
+      return this.oauthFailure("GitHub", error);
+    }
+  }
+
+  public async google(code: string): Promise<AuthUserResponseDTO> {
+    try {
+      // NOTE: no oAuth2Client.setCredentials(tokens). `oAuth2Client` is a shared singleton,
+      // so that call stored one user's tokens globally, a cross-request data race.
+      const { tokens } = await oAuth2Client.getToken(code);
+      if (!tokens.id_token) throw new UnauthorizedError("Google authentication failed.");
+
+      const ticket = await oAuth2Client.verifyIdToken({
+        idToken: tokens.id_token,
+        audience: process.env.GOOGLE_API_CLIENT_ID,
+      });
+      const payload = ticket.getPayload();
+
+      const email = payload?.email ? normalizeEmail(payload.email) : "";
+      if (!payload || !isValidEmail(email) || payload.email_verified !== true) {
+        throw new UnauthorizedError("Google account email is not verified.");
+      }
+
+      const name = normalizeName(payload.name ?? "").slice(0, 100) || email.split("@")[0];
+
+      const user = await this.userRepository.createViaThirdParty({ name, email, method: "google" });
+      return this.issueSession(user);
+    } catch (error) {
+      return this.oauthFailure("Google", error);
     }
   }
 }

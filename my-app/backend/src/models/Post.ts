@@ -1,6 +1,16 @@
 import { Category } from "@prisma/client";
-import { IUser, UserResponseDTO } from "./User";
-import { IPostImages } from "./PostImages";
+import { ImageResponseDTO } from "./Images";
+import { PostImageResponseDTO } from "./PostImages";
+
+/**
+ * What the public may see about an author. Deliberately NOT the full user row:
+ * no email, password hash, OTP, role, etc.
+ */
+export type PostAuthorDTO = {
+  id: string;
+  name: string;
+  profileImage: ImageResponseDTO | null;
+};
 
 export interface IPost {
   id: string;
@@ -8,38 +18,48 @@ export interface IPost {
   content: string;
   authorId: string;
   createdAt: Date;
-  likeCount: number;
-  category: Category;
+  likeCount: number | null;
+  category: Category | null;
   is_revoked: boolean;
-  author: UserResponseDTO;
-  imageId: string;
-  postImages: IPostImages[];
+  author: PostAuthorDTO;
+  postImages: PostImageResponseDTO[];
 }
 
-// RequestDTO
-export type CreatePostRequestDTO = Omit<
+// ---------------------------------------------------------------- requests
+
+/**
+ * Client payload. `authorId` is intentionally absent: it must come from the
+ * verified JWT, never from the request body (otherwise anyone can post as anyone).
+ */
+export type CreatePostRequestDTO = {
+  title: string;
+  content: string;
+  category?: Category | null;
+  imageId?: string;
+};
+
+/** Partial update payload: every field optional. */
+export type EditPostRequestDTO = {
+  title?: string;
+  content?: string;
+  category?: Category | null;
+};
+
+/** Repository-level inputs (service adds the trusted identity). */
+export type CreatePostDTO = CreatePostRequestDTO & { authorId: string };
+export type EditPostDTO = EditPostRequestDTO & { id: string; authorId: string };
+
+// --------------------------------------------------------------- responses
+
+export type PostResponseDTO = Pick<
   IPost,
-  "likeCount" | "author" | "createdAt" | "is_revoked" | "id" | "postImages"
+  "id" | "author" | "category" | "content" | "createdAt" | "postImages" | "likeCount" | "title"
 >;
 
-export type EditPostRequestDTO = Omit<
-  IPost,
-  | "likeCount"
-  | "author"
-  | "createdAt"
-  | "is_revoked"
-  | "author"
-  | "imageId"
-  | "postImages"
->;
+/** Was a structurally identical copy of PostResponseDTO; now a single shape. */
+export type PostProfileResponseDTO = PostResponseDTO;
 
-// ResponseDTO
-export type PostResponseDTO = Omit<
-  IPost,
-  "is_revoked" | "authorId" | "imageId" | "postImages"
->;
-
-export type PostProfileResponseDTO = Omit<
-  IPost,
-  "is_revoked" | "authorId" | "imageId"
->;
+export type CursorPage<T> = {
+  posts: T[];
+  nextCursor: string | null; // null = no more pages (was typed `string`, but returned null)
+};

@@ -1,22 +1,50 @@
 import {
   CreateUserDTO,
-  UserResponseDTO,
-  UpdateUserResponseDTO,
   ThirdPartyDTO,
-  UserOTPResponseDTO,
+  UpdateUserDTO,
+  UpdateUserResponseDTO,
+  UserAuthRecordDTO,
   UserProfileResponseDTO,
+  UserResponseDTO,
 } from "../models/User";
 
 export interface IUserRepository {
+  // ---- Reads (all return whitelisted fields only, except findByEmail) ----
+  extractData(userId: string): Promise<UserProfileResponseDTO | null>;
   findById(id: string): Promise<UserResponseDTO | null>;
-  findByEmail(email: string): Promise<UserOTPResponseDTO | null>;
+  /** INTERNAL: includes password + OTP hashes. Service must strip before returning. */
+  findByEmail(email: string): Promise<UserAuthRecordDTO | null>;
+  findByName(name: string, limit?: number): Promise<UserResponseDTO[]>;
   isEmailExists(email: string): Promise<boolean>;
-  create(data: CreateUserDTO): Promise<UserOTPResponseDTO>;
+
+  // ---- Writes ----
+  create(data: CreateUserDTO): Promise<UserResponseDTO>;
+  update(data: UpdateUserDTO): Promise<UpdateUserResponseDTO>;
   delete(id: string): Promise<boolean>;
-  update(data: UpdateUserResponseDTO): Promise<UpdateUserResponseDTO>;
   createViaThirdParty(data: ThirdPartyDTO): Promise<UserResponseDTO>;
-  confirmOTP(email: string): Promise<UserResponseDTO>;
-  resetPassword(userId: string, password: string): Promise<UserResponseDTO>;
-  extractData(userId: string): Promise<UserProfileResponseDTO>;
-  findByName(name: string): Promise<UserResponseDTO[]>;
+  updateProfileImage(userId: string, image: string): Promise<{ response: string, url: string }>;
+
+  // ---- OTP ----
+  setVerificationCode(
+    email: string,
+    codeHash: string,
+    expiry: Date,
+  ): Promise<void>;
+  /** Atomically increments and returns the new attempt count. */
+  incrementOtpAttempts(email: string): Promise<number>;
+  /** Atomic: succeeds only if hash matches and code is unexpired. Returns null otherwise. */
+  confirmOTP(email: string, codeHash: string): Promise<UserResponseDTO | null>;
+
+  // ---- Password reset ----
+  /** Returns the user if the email exists, null otherwise. */
+  setPasswordResetToken(
+    email: string,
+    tokenHash: string,
+    expiry: Date,
+  ): Promise<UserResponseDTO | null>;
+  /** Atomic, single-use. Returns null if token is invalid/expired/already used. */
+  resetPasswordWithToken(
+    tokenHash: string,
+    passwordHash: string,
+  ): Promise<UserResponseDTO | null>;
 }
