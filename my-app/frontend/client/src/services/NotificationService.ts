@@ -16,6 +16,9 @@ export const ON_USER_EVENT = gql`
           sender {
             id
             name
+            profileImage {
+              url
+            }
           }
         }
         ... on FriendRequestPayload {
@@ -46,6 +49,9 @@ export const RETRIVE_NOTIFICATION = gql`
       user1 {
         id
         name
+        profileImage {
+          url
+        }
       }
       post {
         id
@@ -63,17 +69,7 @@ export const useGlobalEvents = () => {
     onData: ({ data }) => {
       const event = data.data?.onEvent;
 
-      // console.log(event.action);
-
       if (!event) return;
-
-      // if (event.action === "USER_STATUS") {
-      //   // console.log(`User ${event.id} is now ${event.status}`);
-      // }
-
-      // if (event.action === "MESSAGE_RECEIVED") {
-      //   // console.log(event);
-      // }
     },
   });
 };

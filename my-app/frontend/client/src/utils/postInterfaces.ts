@@ -11,5 +11,8 @@ export interface postObj {
 
 // Shape of the data returned by the GET_POSTS query (getPostsByUserId).
 export interface postState {
-  getPostsByUserId: postObj[] | null;
+  getPostsByUserId: {
+    nextCursor: string;
+    posts: postObj[] | null;
+  };
 }

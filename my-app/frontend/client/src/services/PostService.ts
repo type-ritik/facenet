@@ -1,4 +1,4 @@
-import { gql, useMutation, useQuery, useLazyQuery } from "@apollo/client";
+import { gql, useMutation, useLazyQuery } from "@apollo/client";
 
 // Backend: Mutation.createPost(input: PostInput) -> Post   (authorId comes from the token)
 export const CREATE_POST = gql`
@@ -16,13 +16,16 @@ export const CREATE_POST = gql`
 export const GET_POSTS = gql`
   query GetPostsByUserId($userId: String!) {
     getPostsByUserId(userId: $userId) {
-      id
-      title
-      content
-      createdAt
-      author {
+      nextCursor
+      posts {
         id
-        name
+        title
+        content
+        createdAt
+        author {
+          id
+          name
+        }
       }
     }
   }
@@ -39,6 +42,9 @@ export const GET_POST_BY_ID = gql`
       author {
         id
         name
+        profileImage {
+          url
+        }
       }
     }
   }
@@ -66,6 +72,9 @@ export const FETCH_ME_POST = gql`
         author {
           id
           name
+          profileImage {
+            url
+          }
         }
         postImages {
           image {
@@ -94,12 +103,9 @@ export const useCreatePost = () => {
   return { createPost, loading, data, error };
 };
 
-export const useGetPost = (userId: string) => {
-  const { loading, data, error } = useQuery(GET_POSTS, {
-    variables: { userId },
-    skip: !userId,
-  });
-  return { loading, data, error };
+export const useGetPost = () => {
+  const [getPosts ,{ loading, data, error }] = useLazyQuery(GET_POSTS);
+  return { loading, data, error, getPosts };
 };
 
 export const useGetPostById = () => {

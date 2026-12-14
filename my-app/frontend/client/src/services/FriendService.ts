@@ -6,6 +6,9 @@ export const SEARCH_FRIEND = gql`
     searchUser(name: $name) {
       id
       name
+      profileImage {
+          url
+        }
     }
   }
 `;

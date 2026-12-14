@@ -6,6 +6,9 @@ export interface userObj {
     id: string;
     name: string;
     email: string;
+     profileImage: {
+      url: string;
+    }
     createdAt?: string;
   };
 }
@@ -31,21 +34,33 @@ export interface InvitationRequestInterface {
     id: string;
     name: string;
     status?: user_status;
+    profileImage: {
+      url: string;
+    }
   } | null;
   receiver: {
     id: string;
     name: string;
     status?: user_status;
+    profileImage: {
+      url: string;
+    }
   } | null;
   followers: {
     id: string;
     name: string;
     status?: user_status;
+    profileImage: {
+      url: string;
+    }
   } | null;
   followings: {
     id: string;
     name: string;
     status?: user_status;
+    profileImage: {
+      url: string;
+    }
   } | null;
   createdAt: string;
 }

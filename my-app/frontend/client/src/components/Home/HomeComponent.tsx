@@ -176,7 +176,7 @@ function HomeComponent() {
           <div className="h-24 bg-linear-to-r from-teal-400 via-emerald-300 to-sky-300" />
           <div className="px-5 pb-5">
             <img
-              src={AVATAR}
+              src={user?.profileImage?.url || AVATAR}
               alt=""
               className="-mt-10 h-20 w-20 rounded-full border-4 border-white object-cover"
             />
