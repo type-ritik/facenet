@@ -24,9 +24,9 @@ function ChatHeader({ roomData }: ChatHeaderProp) {
       </button>
 
       <div className="relative">
-        {user?.profile_image ? (
+        {user?.profileImage?.url ? (
           <img
-            src={user.profile_image}
+            src={user.profileImage.url}
             alt=""
             className="h-10 w-10 rounded-full object-cover"
           />

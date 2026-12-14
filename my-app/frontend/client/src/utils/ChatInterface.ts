@@ -17,7 +17,9 @@ export interface RoomMember {
   user: {
     id: string;
     name: string;
-    profile_image?: string | null;
+    profileImage: {
+      url: string;
+    };
     status?: string;
   };
 }
@@ -34,6 +36,9 @@ export interface Message {
   sender: {
     id: string;
     name: string;
+    profileImage: {
+      url: string;
+    }
   };
   // sender?: {
   //   id: string;

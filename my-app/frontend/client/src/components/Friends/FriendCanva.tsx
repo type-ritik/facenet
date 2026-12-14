@@ -1,9 +1,15 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
-import type { InvitationRequestInterface } from "../../utils/userInterfaces";
 import { useSendFriendRequest } from "../../services/FriendService";
 
-type Person = InvitationRequestInterface["user"];
+type Person = {
+  id: string;
+  name: string;
+  status?: string;
+  profileImage: {
+    url: string;
+  }
+};
 
 interface FriendCanvaProps {
   friendsList: Person[];
@@ -51,7 +57,7 @@ export default function FriendCanva({
                 className="flex items-center gap-3 rounded-lg p-2 transition hover:bg-teal-50"
               >
                 <img
-                  src={AVATAR}
+                  src={item.profileImage?.url ||AVATAR}
                   alt=""
                   className="h-10 w-10 shrink-0 rounded-full object-cover"
                 />

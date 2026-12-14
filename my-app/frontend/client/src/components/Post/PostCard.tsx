@@ -19,6 +19,9 @@ export interface FeedPost {
   author?: {
     id: string;
     name: string;
+    profileImage: {
+      url: string;
+    }
     isFollowing?: boolean | null;
   } | null;
 }
@@ -87,7 +90,7 @@ export default function PostCard({
     >
       <header className="flex items-center gap-3 p-4 sm:px-5">
         <img
-          src={AVATAR}
+          src={post.author?.profileImage?.url || AVATAR}
           alt=""
           className="h-11 w-11 shrink-0 rounded-full object-cover"
         />

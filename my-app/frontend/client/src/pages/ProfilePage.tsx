@@ -1,14 +1,16 @@
 import { useDispatch, useSelector } from "react-redux";
-import { logOut } from "../redux/user/userSlice";
+import { logOut, profileImageUpdate } from "../redux/user/userSlice";
 import type { UserObjState } from "../utils/userInterfaces";
-import { useState } from "react";
-import { FiEdit } from "react-icons/fi";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { FiCamera, FiEdit } from "react-icons/fi";
 import EditProfile from "../components/helperComponent/Card/EditProfile";
 import { useNavigate } from "react-router-dom";
 import { useGetPost } from "../services/PostService";
 import type { postState } from "../utils/postInterfaces";
 import { useApolloClient, useQuery } from "@apollo/client";
 import { FOLLOWERS_COUNT, FOLLOWINGS_COUNT } from "../services/FriendService";
+import { useUpdateProfileImage } from "../services/AuthService";
+import toast from "react-hot-toast";
 
 const CURRENT_STATE = {
   MY_POST: "MY_POST",
@@ -24,8 +26,7 @@ const TABS: { key: CurrentState; label: string }[] = [
   { key: CURRENT_STATE.COMMENT_POST, label: "Commented" },
 ];
 
-const AVATAR =
-  "https://cdn.pixabay.com/photo/2015/10/05/22/37/blank-profile-picture-973460_960_720.png";
+const AVATAR = "https://pixabay.com";
 
 const delay = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
@@ -106,6 +107,95 @@ function ProfilePage() {
     CURRENT_STATE.MY_POST,
   );
 
+  const [imageString, setImageString] = useState("");
+  const [imgUploadLoading, setImgUploadLoading] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // API hook
+  const { updateProfileImage, loading: imageUploadLoading } =
+    useUpdateProfileImage();
+
+  const isUploading = imgUploadLoading || imageUploadLoading;
+
+  // Trigger hidden file input on avatar click
+  const handleAvatarClick = () => {
+    if (isUploading) return;
+    fileInputRef.current?.click();
+  };
+
+  // Upload base64 image to backend
+  const handleUpload = async (base64Image: string) => {
+    if (!base64Image) return null;
+
+    setImgUploadLoading(true);
+
+    try {
+      const { data } = await updateProfileImage({
+        variables: {
+          image: base64Image,
+        },
+      });
+
+      const uploadedUrl = data?.updateProfileImage?.url;
+      if (!uploadedUrl || typeof uploadedUrl !== "string") {
+        throw new Error("Image upload failed. No URL returned.");
+      }
+
+      dispatch(profileImageUpdate({ url: uploadedUrl }));
+      toast.success("Profile image updated successfully.");
+      return uploadedUrl;
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to upload profile image.";
+
+      toast.error(message);
+      setImageString("");
+      return null;
+    } finally {
+      setImgUploadLoading(false);
+    }
+  };
+
+  // Select and immediately upload image
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (file.size > 7 * 1024 * 1024) {
+      toast.error("Image must be smaller than 7 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select a valid image.");
+      event.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onloadend = async () => {
+      if (typeof reader.result === "string") {
+        setImageString(reader.result);
+        await handleUpload(reader.result);
+      }
+    };
+
+    reader.onerror = () => {
+      toast.error("Unable to read image.");
+    };
+
+    reader.readAsDataURL(file);
+
+    // Allow selecting the same file again
+    event.target.value = "";
+  };
+
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const apollo = useApolloClient();
@@ -115,15 +205,21 @@ function ProfilePage() {
   const { data: frData, error: frError } = useQuery(FOLLOWERS_COUNT);
   const { data: fgData, error: fgError } = useQuery(FOLLOWINGS_COUNT);
 
-  const { loading, error, data } = useGetPost(userId);
+  const { loading, error, data, getPosts } = useGetPost();
 
-  // Derived straight from query results; no mirrored state needed.
+  useEffect(() => {
+    if (userId) {
+      getPosts({
+        variables: { userId },
+      });
+    }
+  }, [getPosts, userId]);
+
   const followers: number = frData?.getFollowersCount?.count ?? 0;
   const followings: number = fgData?.getFollowingsCount?.count ?? 0;
   const postData = data as postState | undefined;
 
-  // getPosts returns every post, so keep only the ones this user wrote
-  const myPosts = (postData?.getPostsByUserId ?? []).filter(
+  const myPosts = (postData?.getPostsByUserId?.posts ?? []).filter(
     (p) => p.author?.id === userId,
   );
 
@@ -139,6 +235,8 @@ function ProfilePage() {
   if (error) console.log(error.message);
 
   const activeIndex = TABS.findIndex((t) => t.key === currentComponent);
+  const displayedAvatar =
+    imageString || currentUser?.user?.profileImage?.url || AVATAR;
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pb-10 pt-28 sm:px-6">
@@ -155,42 +253,152 @@ function ProfilePage() {
           <FiEdit />
         </button>
 
-        <div className="avatar-ring spin-once shrink-0 rounded-full p-1">
-          <img
-            src={AVATAR}
-            alt="Your profile"
-            className="h-24 w-24 rounded-full border-4 border-white bg-white object-cover"
+        {/* Clickable avatar upload */}
+        <div className="avatar-ring spin-once relative shrink-0 rounded-full p-1">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
           />
+
+          <button
+            type="button"
+            onClick={handleAvatarClick}
+            disabled={isUploading}
+            aria-label="Upload profile photo"
+            title="Click to change profile photo"
+            className="group relative block h-24 w-24 cursor-pointer overflow-hidden rounded-full border-4 border-white bg-white focus-visible:outline-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed"
+          >
+            <img
+              src={displayedAvatar}
+              alt="Your profile"
+              className={`h-full w-full object-cover transition ${
+                isUploading
+                  ? "opacity-50"
+                  : "group-hover:scale-105 group-hover:brightness-75"
+              }`}
+            />
+
+            <span
+              className={`absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/45 text-[11px] font-medium text-white transition ${
+                isUploading
+                  ? "opacity-100"
+                  : "opacity-0 group-hover:opacity-100"
+              }`}
+            >
+              <FiCamera className="text-base" />
+              <span>{isUploading ? "Uploading..." : "Change"}</span>
+            </span>
+          </button>
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col items-center gap-4 sm:items-start">
           <div className="min-w-0 text-center sm:text-left">
             <h1 className="truncate text-xl font-semibold text-slate-900">
-              {currentUser?.user.name}
+              {currentUser?.user?.name}
             </h1>
             <p className="truncate text-sm text-slate-500">
-              {currentUser?.user.email}
+              {currentUser?.user?.email}
             </p>
           </div>
-          <div className="flex w-full max-w-xs divide-x divide-teal-100 rounded-xl border border-teal-100">
+
+          <div className="flex w-full items-center divide-x divide-teal-100 border-y border-teal-50 py-2">
+            <StatButton
+              label="Posts"
+              value={myPosts.length}
+              onClick={() => setCurrentComponent(CURRENT_STATE.MY_POST)}
+            />
             <StatButton
               label="Followers"
               value={followers}
-              onClick={() => navigate("/network/manage/follower")}
+              onClick={() => navigate("/friends?tab=followers")}
             />
             <StatButton
               label="Following"
               value={followings}
-              onClick={() => navigate("/network/manage/following")}
+              onClick={() => navigate("/friends?tab=followings")}
             />
           </div>
+
           <button
             onClick={handleLogout}
-            className="text-sm font-medium text-slate-500 transition hover:text-red-600"
+            className="self-center rounded-xl border border-rose-200 px-4 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 sm:self-end"
           >
             Log out
           </button>
         </div>
+      </section>
+
+      {/* Tabs */}
+      <section className="flex flex-col gap-4">
+        <div className="relative grid grid-cols-3 rounded-xl border border-teal-100 bg-white p-1 shadow-sm">
+          <div
+            className="pointer-events-none absolute bottom-1 top-1 w-[calc(33.333%-0.25rem)] rounded-lg bg-teal-600 transition-transform duration-200"
+            style={{
+              transform: `translateX(calc(${activeIndex * 100}% + ${activeIndex * 0.25}rem))`,
+            }}
+          />
+          {TABS.map((tab) => {
+            const active = currentComponent === tab.key;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setCurrentComponent(tab.key)}
+                className={`relative z-10 rounded-lg py-2 text-xs font-semibold transition sm:text-sm ${
+                  active ? "text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab content */}
+        {currentComponent === CURRENT_STATE.MY_POST && (
+          <div className="flex flex-col gap-3">
+            {loading ? (
+              <>
+                <PostSkeleton />
+                <PostSkeleton />
+              </>
+            ) : myPosts.length === 0 ? (
+              <p className="rounded-xl border border-teal-100 bg-white p-6 text-center text-sm text-slate-500">
+                You haven&apos;t published any posts yet.
+              </p>
+            ) : (
+              myPosts.map((post) => (
+                <article
+                  key={post.id}
+                  className="flex flex-col gap-2 rounded-xl border border-teal-100 bg-white p-4 shadow-sm"
+                >
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {post.title}
+                  </h3>
+                  <p className="text-sm text-slate-700">{post.content}</p>
+                </article>
+              ))
+            )}
+          </div>
+        )}
+
+        {currentComponent === CURRENT_STATE.LIKED_POST && (
+          <div className="flex flex-col gap-3">
+            {PLACEHOLDERS.map((i) => (
+              <PlaceholderPost key={i} />
+            ))}
+          </div>
+        )}
+
+        {currentComponent === CURRENT_STATE.COMMENT_POST && (
+          <div className="flex flex-col gap-3">
+            {PLACEHOLDERS.map((i) => (
+              <PlaceholderPost key={i} withBody />
+            ))}
+          </div>
+        )}
       </section>
 
       {isEditOpen && (
@@ -199,85 +407,6 @@ function ProfilePage() {
           setIsAlterProfileEnable={setIsEditOpen}
         />
       )}
-
-      {/* Content tabs */}
-      <section
-        className="anim-rise flex flex-col gap-4 rounded-2xl border border-teal-100 bg-white p-4 shadow-sm sm:p-6"
-        style={delay(1)}
-      >
-        <div
-          role="tablist"
-          className="relative grid grid-cols-3 rounded-xl bg-teal-50 p-1"
-        >
-          <span
-            aria-hidden
-            className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg bg-white shadow transition-transform duration-300 ease-out"
-            style={{ transform: `translateX(${activeIndex * 100}%)` }}
-          />
-          {TABS.map(({ key, label }) => (
-            <button
-              key={key}
-              role="tab"
-              aria-selected={currentComponent === key}
-              onClick={() => setCurrentComponent(key)}
-              className={`relative z-10 rounded-lg px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-teal-600 ${
-                currentComponent === key
-                  ? "text-teal-700"
-                  : "text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* key restarts the stagger whenever the tab changes */}
-        <div key={currentComponent} className="flex flex-col gap-3">
-          {currentComponent === CURRENT_STATE.MY_POST ? (
-            loading ? (
-              <>
-                <PostSkeleton />
-                <PostSkeleton />
-              </>
-            ) : myPosts.length ? (
-              myPosts.map((item, i) => (
-                <article
-                  key={item.id}
-                  className="anim-rise flex flex-col gap-3 rounded-xl border border-teal-100 bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md"
-                  style={delay(i)}
-                >
-                  <header className="border-b border-teal-50 pb-2">
-                    <h2 className="text-base font-semibold text-slate-900">
-                      {item.title}
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Posted by{" "}
-                      <span className="text-teal-700">{item.author?.name}</span>
-                    </p>
-                  </header>
-                  <p className="text-sm text-slate-700">{item.content}</p>
-                  <footer className="flex justify-between border-t border-teal-50 pt-2 text-xs text-slate-500">
-                    <span>Likes: 20</span>
-                    <span>Comments: 30</span>
-                  </footer>
-                </article>
-              ))
-            ) : (
-              <p className="py-10 text-center text-sm text-slate-500">
-                You haven't posted yet. Share your first post to see it here.
-              </p>
-            )
-          ) : (
-            PLACEHOLDERS.map((n, i) => (
-              <div key={n} className="anim-rise" style={delay(i)}>
-                <PlaceholderPost
-                  withBody={currentComponent === CURRENT_STATE.COMMENT_POST}
-                />
-              </div>
-            ))
-          )}
-        </div>
-      </section>
     </main>
   );
 }

@@ -4,6 +4,10 @@ import type { RoomInterface } from "../../utils/ChatInterface";
 import { useNavigate, useParams } from "react-router-dom";
 import { FiSearch } from "react-icons/fi";
 
+
+// const AVATAR =
+  // "https://images.unsplash.com/photo-1774268184985-f1af67b38179?q=80&w=1074&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
+
 function ChatFriends() {
   const [search, setSearch] = useState("");
   const { loading, data, error } = useFetchListOfMembersProfile();
@@ -59,6 +63,8 @@ function ChatFriends() {
 
             const active = item.id === activeRoomId;
             const online = user?.status === "online";
+            const url = user?.profileImage?.url;
+
             return (
               <li
                 key={item.id}
@@ -72,8 +78,8 @@ function ChatFriends() {
                   }`}
                 >
                   <div className="relative">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-600 text-sm font-semibold uppercase text-white">
-                      {user?.name[0]}
+                    <div className="flex overflow-hidden h-11 w-11 items-center justify-center rounded-full border-teal-600">
+                      <img src={url} alt={user?.name} className="object-cover w-full h-full"/>
                     </div>
                     <span
                       className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${

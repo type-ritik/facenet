@@ -28,8 +28,13 @@ function HeaderComponenet() {
   const { loading, loadFriend, error, data } = useFetchFriends();
 
   const query = searchFriend.trim();
-  const searchOutput: InvitationRequestInterface["sender"][] =
-    query && data ? data.searchUser : [];
+  const searchOutput: NonNullable<InvitationRequestInterface["sender"]>[] =
+    query && data
+      ? data.searchUser.filter(
+          (user: unknown): user is
+            NonNullable<InvitationRequestInterface["sender"]> => user !== null,
+        )
+      : [];
 
   // Debounced search. The old code searched with the previous keystroke's
   // value (state hadn't updated yet) and fired a request on every key.

@@ -38,6 +38,9 @@ export const PARTICIPANT_PROFILE = gql`
         id
         name
         status
+        profileImage {
+          url
+        }
       }
     }
   }
@@ -67,6 +70,9 @@ export const LIST_OF_CHAT_FRIENDS = gql`
           id
           name
           status
+          profileImage {
+            url
+          }
         }
       }
     }
@@ -84,6 +90,9 @@ export const TEXT_MESSAGE = gql`
       sender {
         id
         name
+        profileImage {
+          url
+        }
       }
     }
   }
@@ -101,6 +110,9 @@ export const CHATROOM_CHATLIST = gql`
       sender {
         id
         name
+        profileImage {
+          url
+        }
       }
     }
   }

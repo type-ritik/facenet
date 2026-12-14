@@ -1,9 +1,12 @@
-import { gql, useLazyQuery } from "@apollo/client";
+import { gql, useLazyQuery, useMutation } from "@apollo/client";
 
 const USER_FIELDS = `
   id
   name
   email
+  profileImage {
+    url
+  }
 `;
 
 // Backend: Query.loginUpUser -> UserAuthPayload { user, token }
@@ -92,6 +95,15 @@ export const ALTER_PROFILE_DATA = gql`
   }
 `;
 
+export const UPDATE_PROFILE_IMAGE = gql`
+  mutation UpdateProfileImage($image: String!) {
+    updateProfileImage(image: $image) {
+      response
+      url
+    }
+  }
+`;
+
 // Backend: Query.getAllUserData -> User
 export const GET_ALL_USER_DATA = gql`
   query GetAllUserData {
@@ -101,6 +113,13 @@ export const GET_ALL_USER_DATA = gql`
     }
   }
 `;
+
+export const useUpdateProfileImage = () => {
+  const [updateProfileImage, {loading}] = useMutation(UPDATE_PROFILE_IMAGE);
+  return {
+    updateProfileImage, loading
+  }
+}
 
 export const usePasswordResetRequest = () => {
   const [requestPasswordReset, { loading, error }] = useLazyQuery(

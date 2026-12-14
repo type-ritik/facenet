@@ -58,6 +58,20 @@ const userSlice = createSlice({
       state.loading = false;
       state.error = "";
     },
+    profileImageUpdate: (
+      state,
+      action: PayloadAction<{ url: string | null }>,
+    ) => {
+      if (state.currentUser?.user && action.payload.url) {
+        if (!state.currentUser.user.profileImage) {
+          state.currentUser.user.profileImage = { url: action.payload.url };
+        } else {
+          state.currentUser.user.profileImage.url = action.payload.url;
+        }
+      }
+      state.loading = false;
+      state.error = "";
+    },
   },
 });
 
@@ -70,6 +84,7 @@ export const {
   loginSuccess,
   logOut,
   profileUpdate,
+  profileImageUpdate,
 } = userSlice.actions;
 
 export default userSlice.reducer;

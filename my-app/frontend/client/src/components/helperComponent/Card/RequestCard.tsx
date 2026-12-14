@@ -144,8 +144,8 @@ function RequestCard({ responseCall, invitationRequest }: RequestCardProps) {
           >
             <div className="flex min-w-0 flex-1 items-center gap-3">
               <div className="relative shrink-0">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-600 font-semibold uppercase text-white">
-                  {user?.name}
+                <div className="flex h-12 w-12 overflow-hidden items-center justify-center rounded-full border-teal-600">
+                  <img src={user?.profileImage?.url} alt={user?.name} className="w-full h-full object-cover" />
                 </div>
                 {user?.status && (
                   <span

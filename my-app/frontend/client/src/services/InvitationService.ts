@@ -30,6 +30,9 @@ export const LIST_OF_FOLLOWERS = gql`
       followers {
         id
         name
+        profileImage {
+          url
+        }
       }
       createdAt
     }
@@ -45,6 +48,9 @@ export const LIST_OF_FOLLOWINGS = gql`
       followings {
         id
         name
+        profileImage {
+          url
+        }
       }
       createdAt
     }
@@ -62,6 +68,9 @@ export const LIST_OF_FRIEND_REQUESTS = gql`
         id
         name
         status
+        profileImage {
+          url
+        }
       }
     }
   }
