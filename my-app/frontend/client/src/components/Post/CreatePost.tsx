@@ -8,13 +8,15 @@ import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import { IoClose } from "react-icons/io5";
 import { SubmitButton } from "../Auth/AuthUI";
+import type { postObj } from "../../utils/postInterfaces";
 
 interface CreatePostInterface {
   isEditorOpen: boolean;
   setIsEditorOpen: Dispatch<SetStateAction<boolean>>;
+  setPosts: React.Dispatch<React.SetStateAction<postObj[]>>;
 }
 
-function CreatePost({ isEditorOpen, setIsEditorOpen }: CreatePostInterface) {
+function CreatePost({ isEditorOpen, setIsEditorOpen, setPosts }: CreatePostInterface) {
   const navigate = useNavigate();
 
   // Post state
@@ -148,7 +150,7 @@ function CreatePost({ isEditorOpen, setIsEditorOpen }: CreatePostInterface) {
             title: title.trim(),
             content: content.trim(),
             category: "GAMES",
-            imageId: imageId,
+            ...(imageId ? { imageId } : {})
           },
         },
       });
@@ -156,6 +158,22 @@ function CreatePost({ isEditorOpen, setIsEditorOpen }: CreatePostInterface) {
       const result = data?.createPost;
 
       toast.success(result?.message ?? "Post published successfully.");
+
+      const newPosts: postObj = {
+        id: result.id,
+        title: result.title,
+        content: result.content,
+        createdAt: result.createdAt,
+        author: {
+          id: result.author.id,
+          name: result.author.name,
+          profileImage: {
+            url: result.author.profileImage?.url
+          }
+        }
+      }
+
+      setPosts((prev) => [newPosts, ...prev]);
 
       resetForm();
       close();

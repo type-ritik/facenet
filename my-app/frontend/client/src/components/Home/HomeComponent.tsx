@@ -195,7 +195,7 @@ function HomeComponent() {
 
       <section className="flex min-w-0 flex-col gap-5">
         <div className="anim-rise" style={delay(1)}>
-          <EditorComponent />
+          <EditorComponent setPosts={setPosts} />
         </div>
 
         {isLoading && posts.length === 0 ? (

@@ -2,11 +2,17 @@ import { useState } from "react";
 import CreatePost from "../Post/CreatePost";
 import { useSelector } from "react-redux";
 import type { UserObjState } from "../../utils/userInterfaces";
+import type { postObj } from "../../utils/postInterfaces";
 
 const AVATAR =
   "https://images.unsplash.com/photo-1774268184985-f1af67b38179?q=80&w=1074&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D";
 
-export default function EditorComponent() {
+
+interface PostEditorProps {
+  setPosts: React.Dispatch<React.SetStateAction<postObj[]>>;
+}
+
+export default function EditorComponent({setPosts}: PostEditorProps) {
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const { currentUser } = useSelector((state: UserObjState) => state.user);
   const user = currentUser?.user;
@@ -33,6 +39,7 @@ export default function EditorComponent() {
         <CreatePost
           setIsEditorOpen={setIsEditorOpen}
           isEditorOpen={isEditorOpen}
+          setPosts={setPosts}
         />
       )}
     </>
