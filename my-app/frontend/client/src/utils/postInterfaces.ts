@@ -6,6 +6,9 @@ export interface postObj {
   author: {
     id: string;
     name: string;
+    profileImage: {
+      url?: string;
+    }
   } | null;
 }
 

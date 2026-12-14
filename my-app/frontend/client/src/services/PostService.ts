@@ -8,6 +8,19 @@ export const CREATE_POST = gql`
       title
       content
       createdAt
+      author {
+        id
+        name
+        profileImage {
+          url
+        }
+      }
+      postImages {
+        image {
+          id
+          url
+        }
+      }
     }
   }
 `;
