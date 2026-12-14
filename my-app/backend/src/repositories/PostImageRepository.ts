@@ -15,6 +15,9 @@ export class PostImageRepository implements IPostImageRepository {
           imageId,
           postId,
         },
+        include: {
+          image: true
+        }
       });
     } catch (error) {
       console.log("Post image database error", error.message);
@@ -28,6 +31,9 @@ export class PostImageRepository implements IPostImageRepository {
         where: {
           id,
         },
+        include: {
+          image: true
+        }
       });
     } catch (error) {
       console.log("Post image database error", error.message);
@@ -41,6 +47,9 @@ export class PostImageRepository implements IPostImageRepository {
         where: {
           postId,
         },
+        include: {
+          image: true
+        }
       });
     } catch (error) {
       console.log("Post image database error", error.message);

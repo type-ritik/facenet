@@ -68,7 +68,11 @@ export class ParticipantRepository implements IParticipantRepository {
           },
         },
         include: {
-          user: true,
+          user: {
+             include: {
+              profileImage: true,
+            }
+          },
         },
       });
     } catch (error) {
