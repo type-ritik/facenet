@@ -115,7 +115,11 @@ export class FriendRequestRepository implements IFriendRequestRepository {
           isAccepted: null,
         },
         include: {
-          sender: true,
+          sender: {
+            include: {
+              profileImage: true,
+            }
+          },
         },
       });
 
@@ -136,7 +140,11 @@ export class FriendRequestRepository implements IFriendRequestRepository {
           isAccepted: null,
         },
         include: {
-          receiver: true,
+          receiver: {
+            include: {
+              profileImage: true,
+            }
+          },
         },
       });
 
