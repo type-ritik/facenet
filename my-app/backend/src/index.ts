@@ -12,6 +12,7 @@ import { JwtToken } from "./utils/JwtToken";
 import { presenceService } from "./services/presenceService";
 import { expressMiddleware } from "@as-integrations/express5";
 import bodyParser from "body-parser";
+import cookieParser from "cookie-parser"
 import { getContext } from "./config/context";
 import { appServices } from "./config/container";
 import { Mailer } from "./config/mailConfig";
@@ -70,6 +71,7 @@ async function main() {
     }),
     express.json({ limit: "10mb" }),
     bodyParser.json(),
+    cookieParser(),
     express.urlencoded({ limit: "10mb", extended: true }),
     expressMiddleware(server, {
       context: async ({ req, res }) => {
