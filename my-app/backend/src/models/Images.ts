@@ -1,12 +1,12 @@
 import { IPostImages } from "./PostImages";
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface IImages {
   id: string;
   url: string;
   uploadedAt: Date;
   userId: string;
-  user: UserResponseDTO;
+  user: IUserResponseDTO;
   postImages: IPostImages;
 }
 

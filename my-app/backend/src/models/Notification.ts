@@ -1,5 +1,5 @@
 import { Post } from "@prisma/client";
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface INotification {
   id: string;
@@ -8,8 +8,8 @@ export interface INotification {
   postId: string;
   toUserId: string;
   type: string;
-  user1: UserResponseDTO;
-  user2: UserResponseDTO;
+  user1: IUserResponseDTO;
+  user2: IUserResponseDTO;
   notifiedAt: Date;
   post: Post;
 }

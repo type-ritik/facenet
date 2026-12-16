@@ -1,5 +1,5 @@
 import { ChatRoom, participant_role } from "@prisma/client";
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface IParticipant {
   id: string;
@@ -11,7 +11,7 @@ export interface IParticipant {
   lastReadAt: Date;
   lastReadMsgId: string;
   chatRoom: ChatRoom;
-  user: UserResponseDTO;
+  user: IUserResponseDTO;
 }
 
 // Participant Request DTO

@@ -31,6 +31,9 @@ export type UserResponseDTO = Pick<
   "id" | "name" | "email" | "role" | "status" | "createdAt" | "profileImage" | "refreshToken"
 >;
 
+export type IUserResponseDTO = Pick<IUser,  "id" | "name" | "email" | "role" | "status" | "createdAt" | "profileImage"
+>;
+
 export type UserProfileResponseDTO = UserResponseDTO;
 
 /** INTERNAL ONLY: contains the password hash and OTP hash. Never send to clients. */

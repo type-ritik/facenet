@@ -1,5 +1,5 @@
 import { ChatRoom } from "@prisma/client";
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface IMessage {
   id: string;
@@ -10,7 +10,7 @@ export interface IMessage {
   editedAt: Date;
   deletedAt: Date;
   chatRoom: ChatRoom;
-  sender: UserResponseDTO;
+  sender: IUserResponseDTO;
 }
 
 // Message Request DTO
