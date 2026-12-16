@@ -21,6 +21,7 @@ import {
 import {
   isValidEmail, isValidName, isValidPassword, normalizeEmail, normalizeName,
 } from "../utils/UserUtils";
+import { Response } from "express";
 
 const MAX_OTP_ATTEMPTS = 5;
 const OTP_FORMAT = /^\d{6}$/;
@@ -45,13 +46,13 @@ export class UserService {
   // ------------------------------------------------------------------ helpers
 
   private toPublicUser(u: UserAuthRecordDTO): UserResponseDTO {
-    const { id, name, email, role, status, createdAt, profileImage } = u;
-    return { id, name, email, role, status, createdAt, profileImage };
+    const { id, name, email, role, status, createdAt, profileImage, refreshToken } = u;
+    return { id, name, email, role, status, createdAt, profileImage, refreshToken };
   }
 
   private issueSession(user: UserResponseDTO): AuthUserResponseDTO {
     // TODO: derive `admin` from user.role once roles are finalised.
-    return { user, token: this.jwtToken.generate({ id: user.id, admin: false }) };
+    return { user, token: this.jwtToken.generate({ id: user.id, admin: user.role === "USER" ? false : true }) };
   }
 
   /** Side-effect emails must not fail (or slow down) an operation that already succeeded. */
@@ -194,7 +195,7 @@ export class UserService {
     return { status: "If the account exists and is unverified, a new code was sent." };
   }
 
-  public async verifyOTP(rawEmail: string, otp: string): Promise<AuthUserResponseDTO> {
+  public async verifyOTP(rawEmail: string, otp: string, res: Response): Promise<AuthUserResponseDTO> {
     const email = normalizeEmail(typeof rawEmail === "string" ? rawEmail : "");
     if (!isValidEmail(email) || typeof otp !== "string" || !OTP_FORMAT.test(otp)) {
       throw new ValidationError(GENERIC_OTP_ERROR);
@@ -220,13 +221,19 @@ export class UserService {
     const user = await this.userRepository.confirmOTP(email, record.verificationCode);
     if (!user) throw new ValidationError(GENERIC_OTP_ERROR);
 
+    const refreshToken = this.jwtToken.refreshToken({id: user.id, admin: user.role === "USER" ? false : true});
+
+    await this.userRepository.updateRefreshToken(user.id, refreshToken);
+
+    this.jwtToken.setRefreshTokenCookie(res, refreshToken)
+
     this.notify("verifySuccess", this.mailer.sendSuccessMessage(user.email));
     return this.issueSession(user);
   }
 
   // ---------------------------------------------------------------------- login
 
-  public async validateUser(rawEmail: string, password: string): Promise<AuthUserResponseDTO> {
+  public async validateUser(rawEmail: string, password: string, res: Response): Promise<AuthUserResponseDTO> {
     const email = normalizeEmail(typeof rawEmail === "string" ? rawEmail : "");
     if (!isValidEmail(email) || !isValidPassword(password)) {
       throw new UnauthorizedError(GENERIC_LOGIN_ERROR);
@@ -245,6 +252,12 @@ export class UserService {
       // Checked after the password so it can't be used to probe which emails exist.
       throw new ForbiddenError("Please verify your email before logging in.");
     }
+
+    const refreshToken = this.jwtToken.refreshToken({id: record.id, admin: record.role === "USER" ? false : true});
+
+    await this.userRepository.updateRefreshToken(record.id, refreshToken);
+
+    this.jwtToken.setRefreshTokenCookie(res, refreshToken);
 
     // The original returned the raw DB row: password hash + OTP went to the client.
     return this.issueSession(this.toPublicUser(record));
@@ -344,4 +357,42 @@ export class UserService {
       return this.oauthFailure("Google", error);
     }
   }
+
+  // ---------------------------------------------------------------------- RefreshToken
+  public async verifyingUser(token: string, res: Response): Promise<AuthUserResponseDTO> {
+    try {
+    const payload = this.jwtToken.verifyRefreshToken(token);
+
+    const user = await this.userRepository.findById(payload.id);
+    if(!user || user.refreshToken !== token) {
+      throw new Error("Invalid token");
+    }
+
+    const accessToken = this.jwtToken.generate({id: user.id, admin: user.role === "USER" ? false : true});
+    const refreshToken = this.jwtToken.refreshToken({id: user.id, admin: user.role === "USER" ? false : true});
+
+    await this.userRepository.updateRefreshToken(user.id, refreshToken);
+    this.jwtToken.setRefreshTokenCookie(res, refreshToken);
+
+    return {token: accessToken, user};
+    } catch(err) {
+      return this.oauthFailure("RefreshToken", err);
+    }
+  }
+
+   // ---------------------------------------------------------------------- Logout
+   public async logout(token: string, res: Response): Promise<Boolean> {
+    try {
+      const decoded = this.jwtToken.verifyRefreshToken(token);
+      if(decoded?.id) {
+        await this.userRepository.updateRefreshToken(decoded.id, null);
+
+        this.jwtToken.removeRefreshToken(res);
+
+        return true;
+      }
+    } catch(err) {
+      return this.oauthFailure("Logout", err);
+    }
+   }
 }

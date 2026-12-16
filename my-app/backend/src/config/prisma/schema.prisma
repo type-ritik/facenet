@@ -141,6 +141,7 @@ model User {
   verificationAttempts   Int          @default(0)
   passwordResetTokenHash String?      @unique
   passwordResetExpiry    DateTime?
+  refreshToken           String?      @unique @db.Text
   profileImageId         String?      @unique @db.Uuid
   profileImage           Images?      @relation("UserProfileImage", fields: [profileImageId], references: [id], onDelete: SetNull)
 

@@ -23,6 +23,7 @@ export interface IUserRepository {
   delete(id: string): Promise<boolean>;
   createViaThirdParty(data: ThirdPartyDTO): Promise<UserResponseDTO>;
   updateProfileImage(userId: string, image: string): Promise<{ response: string, url: string }>;
+  updateRefreshToken(id: string, token: string): Promise<null>;
 
   // ---- OTP ----
   setVerificationCode(
