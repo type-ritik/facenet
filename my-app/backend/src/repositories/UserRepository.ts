@@ -13,7 +13,7 @@ import { BaseRepository } from "./BaseRepository";
 
 // Explicit `select`s: never fetch (or accidentally return) columns we don't need.
 const PUBLIC_SELECT = {
-  id: true, name: true, email: true, role: true, status: true, createdAt: true, profileImage: true
+  id: true, name: true, email: true, role: true, status: true, createdAt: true, profileImage: true, refreshToken: true
 } satisfies Prisma.UserSelect;
 
 const AUTH_SELECT = {
@@ -93,6 +93,21 @@ export class UserRepository extends BaseRepository implements IUserRepository  {
       // A single UPDATE is already atomic; the old $transaction + 3 branches added nothing.
       return this.prisma.user.update({ where: { id: data.id }, data: patch, select });
     });
+  }
+
+  updateRefreshToken(id: string, token: string): Promise<null> {
+    return this.run("updateRefreshToken", async () => {
+      await this.prisma.user.update({
+        where: {
+          id,
+        },
+        data: {
+          refreshToken: token
+        },
+      })
+
+      return null;
+    })
   }
 
   delete(id: string): Promise<boolean> {

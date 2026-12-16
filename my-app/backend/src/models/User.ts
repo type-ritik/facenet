@@ -18,6 +18,7 @@ export interface IUser {
   profileImageId: string | null;
   profileImage: ImageResponseDTO | null; // was non-nullable although profileImageId is nullable
   createdAt: Date;
+  refreshToken: string | null;
 }
 
 /**
@@ -27,7 +28,7 @@ export interface IUser {
  */
 export type UserResponseDTO = Pick<
   IUser,
-  "id" | "name" | "email" | "role" | "status" | "createdAt" | "profileImage"
+  "id" | "name" | "email" | "role" | "status" | "createdAt" | "profileImage" | "refreshToken"
 >;
 
 export type UserProfileResponseDTO = UserResponseDTO;
@@ -36,7 +37,7 @@ export type UserProfileResponseDTO = UserResponseDTO;
 export type UserAuthRecordDTO = Pick<
   IUser,
   | "id" | "name" | "email" | "password" | "role" | "status" | "is_activated"
-  | "verificationCode" | "codeExpiry" | "verificationAttempts" | "createdAt" | "profileImage"
+  | "verificationCode" | "codeExpiry" | "verificationAttempts" | "createdAt" | "profileImage" | "refreshToken"
 >;
 /** @deprecated kept for backwards compatibility */
 export type UserOTPResponseDTO = UserAuthRecordDTO;

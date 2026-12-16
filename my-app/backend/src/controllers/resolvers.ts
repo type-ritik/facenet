@@ -1,4 +1,5 @@
 // File: backend/src/resolvers/index.js
+import { GraphQLError } from "graphql/error";
 import { presenceService } from "../services/presenceService";
 import { GraphQLContext } from "../types/context";
 
@@ -6,7 +7,7 @@ export const resolvers = {
   User: {
     status: async ({ id }) => {
       return (await presenceService.isUserOnline(id)) ? "online" : "offline";
-    }
+    },
   },
   Query: {
     // User Query
@@ -73,7 +74,11 @@ export const resolvers = {
       { lastPostId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
+
       return services.post.retriveEntirePosts(lastPostId);
     },
     // FRIEND_REQUEST Query
@@ -298,9 +303,9 @@ export const resolvers = {
     loginUpUser: async (
       parent: null,
       { email, password },
-      { services }: GraphQLContext,
+      { services, res }: GraphQLContext,
     ) => {
-      return services.user.validateUser(email, password);
+      return services.user.validateUser(email, password, res);
     },
 
     signUpUser: async (
@@ -310,6 +315,23 @@ export const resolvers = {
     ) => {
       const { name, email, password } = input;
       return services.user.registerUser(name, email, password);
+    },
+
+    refreshToken: async (
+      parent: null,
+      input: null,
+      { req, res, services }: GraphQLContext,
+    ) => {
+      const token = req.cookies?.refreshToken;
+      if (!token) {
+        throw new GraphQLError("Refresh token missing", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
+      }
+
+      try {
+        return services.user.verifyingUser(token, res);
+      } catch (error) {}
     },
 
     githubAuth: async (
@@ -338,8 +360,12 @@ export const resolvers = {
       return services.user.updateProfile({ ...input, id: user.id });
     },
 
-    updateProfileImage: async (parent: null, {image}, {user, services}: GraphQLContext) => {
-      if(!user.id) throw new Error("Unauthorized user");
+    updateProfileImage: async (
+      parent: null,
+      { image },
+      { user, services }: GraphQLContext,
+    ) => {
+      if (!user.id) throw new Error("Unauthorized user");
 
       return services.user.updateProfileImage(user.id, image);
     },
@@ -347,9 +373,9 @@ export const resolvers = {
     codeVerification: async (
       parent: null,
       { email, OTP },
-      { services }: GraphQLContext,
+      { services, res }: GraphQLContext,
     ) => {
-      return services.user.verifyOTP(email, OTP);
+      return services.user.verifyOTP(email, OTP, res);
     },
 
     resetPassword: async (
@@ -358,6 +384,22 @@ export const resolvers = {
       { services }: GraphQLContext,
     ) => {
       return services.user.resetPassword(userId, password);
+    },
+
+    logoutUser: async (
+      parent: null,
+      input: null,
+      { services, res, req }: GraphQLContext,
+    ) => {
+      const token = req.cookies?.refreshToken;
+
+      if (!token) {
+        throw new GraphQLError("Refresh token missing", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
+      }
+
+      return services.user.logout(token, res);
     },
 
     // POST Mutation
@@ -553,7 +595,6 @@ export const resolvers = {
   },
   EventPayload: {
     __resolveType(obj) {
-
       // console.log("Obj data", obj);
 
       if (obj.__typename) {
@@ -567,7 +608,6 @@ export const resolvers = {
       if (obj.isAccepted !== undefined) {
         return "FriendRequest";
       }
-
 
       if (obj.status) {
         return "User";

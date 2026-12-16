@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { JwtToken } from "../utils/JwtToken";
+import { GraphQLError } from "graphql/error";
 
 const jwtToken = new JwtToken();
 
@@ -9,7 +10,7 @@ export const getContext = async (req: Request, res: Response) => {
   const token = req.headers.authorization || null;
 
   if (!token) {
-    return { user: null };
+    return { user: null, req, res };
   }
 
   try {
@@ -18,8 +19,14 @@ export const getContext = async (req: Request, res: Response) => {
     return {
       user, // Current authenticated user
       req,
+      res,
     };
-  } catch (error) {
-    return { user: null };
+  } catch {
+    throw new GraphQLError("Invalid or expired token", {
+      extensions: {
+        code: "UNAUTHENTICATED",
+        http: { status: 401 },
+      },
+    });
   }
 };

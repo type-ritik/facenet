@@ -325,6 +325,10 @@ export const typeDefs = gql`
 
     resetPassword(userId: String, password: String!): UserOTPPayload
 
+    logoutUser: Boolean
+
+    refreshToken: UserAuthPayload
+
     updateProfile(input: ProfileInput): ProfilePayload
 
     updateProfileImage(image: String!): ProfileImageUpload

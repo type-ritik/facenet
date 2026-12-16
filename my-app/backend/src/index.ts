@@ -5,18 +5,20 @@ import "dotenv/config";
 import cors from "cors";
 import { typeDefs } from "./routes/typeDefs";
 import { resolvers } from "./controllers/resolvers";
-import { WebSocketServer } from "ws";
+import { WebSocket, WebSocketServer } from "ws";
 import { useServer } from "graphql-ws/use/ws";
 import { makeExecutableSchema } from "@graphql-tools/schema";
 import { JwtToken } from "./utils/JwtToken";
 import { presenceService } from "./services/presenceService";
 import { expressMiddleware } from "@as-integrations/express5";
 import bodyParser from "body-parser";
+import cookieParser from "cookie-parser";
 import { getContext } from "./config/context";
 import { appServices } from "./config/container";
 import { Mailer } from "./config/mailConfig";
 import { ApolloServerPluginLandingPageLocalDefault } from "@apollo/server/plugin/landingPage/default";
 import { redisClient } from "./config/redisConfig";
+import { GraphQLError } from "graphql";
 
 async function main() {
   // Start Express + Apollo
@@ -70,6 +72,7 @@ async function main() {
     }),
     express.json({ limit: "10mb" }),
     bodyParser.json(),
+    cookieParser(),
     express.urlencoded({ limit: "10mb", extended: true }),
     expressMiddleware(server, {
       context: async ({ req, res }) => {
@@ -102,22 +105,27 @@ async function main() {
           (ctx.connectionParams?.Authorization as string) ||
           (ctx.connectionParams?.authorization as string);
 
-        if (!token) throw new Error("Unauthorized");
+        if (!token) return false;
 
-        const jwtToken = new JwtToken();
-        const user = jwtToken.verify(token);
-        if (!user) throw new Error("Invalid token");
+        try {
+          const jwtToken = new JwtToken();
+          const user = jwtToken.verify(token);
+          if (!user) return false;
 
-        const socketId = crypto.randomUUID();
+          const socketId = crypto.randomUUID();
 
-        Object.assign(ctx.extra, {
-          user,
-          socketId,
-        });
+          Object.assign(ctx.extra, {
+            user,
+            socketId,
+            token,
+          });
 
-        await presenceService.setUserOnline(user.id, socketId);
+          await presenceService.setUserOnline(user.id, socketId);
 
-        return true;
+          return true;
+        } catch {
+          throw new Error("UNAUTHENTICATED");
+        }
       },
       onPong: async (ctx) => {
         const extra = ctx.extra as { user?: { id: string }; socketId?: string };
@@ -126,7 +134,31 @@ async function main() {
         }
       },
       onSubscribe: (ctx) => {
-        if (!ctx.extra?.user) throw new Error("Unauthorized");
+        const extra = ctx.extra as {
+          user?: { id: string };
+          token?: string;
+          socket?: WebSocket;
+        };
+
+        if (!extra?.user || !extra?.token) {
+          return [
+            new GraphQLError("Unauthorized", {
+              extensions: { code: "UNAUTHENTICATED" },
+            }),
+          ];
+        }
+
+        try {
+          const jwtToken = new JwtToken();
+          jwtToken.verify(extra.token);
+        } catch {
+          extra.socket?.close(4401, "Token expired");
+          return [
+            new GraphQLError("Invalid or expired token", {
+              extensions: { code: "UNAUTHENTICATED" },
+            }),
+          ];
+        }
       },
       context: async (ctx) => {
         return {

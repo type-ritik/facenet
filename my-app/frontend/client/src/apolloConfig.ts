@@ -2,40 +2,53 @@ import { ApolloClient, HttpLink, InMemoryCache, split } from "@apollo/client";
 import { onError } from "@apollo/client/link/error";
 import { RetryLink } from "@apollo/client/link/retry";
 import { GraphQLWsLink } from "@apollo/client/link/subscriptions";
-import { getMainDefinition } from "@apollo/client/utilities";
+import { getMainDefinition, Observable } from "@apollo/client/utilities";
 import { createClient } from "graphql-ws";
 import { store } from "./redux/store";
 import { logOut } from "./redux/user/userSlice";
+import { Auth } from "./services/Auth";
 
 // Single source of truth: the persisted redux user (it already holds the
 // token). Previously the token lived in BOTH redux and localStorage["token"],
 // which could drift apart. Login code no longer needs to write localStorage.
 // PersistGate in main.tsx guarantees rehydration finished before any request.
-const getToken = () => store.getState().user.currentUser?.token ?? null;
 
-const errorLink = onError(({ graphQLErrors, networkError }) => {
+export const auth = new Auth();
+
+const errorLink = onError(({ graphQLErrors, networkError, operation, forward }) => {
+
   const isUnauthorized =
     graphQLErrors?.some(
       (e) =>
         e.message === "Unauthorized Entity" ||
-        e.extensions?.code === "UNAUTHENTICATED",
+        e.extensions?.code === "UNAUTHENTICATED" || e.message.includes("Invalid or expired token") || e.message.includes("Internal error occurred during message handling")
     ) ||
     (networkError &&
       "statusCode" in networkError &&
       networkError.statusCode === 401);
 
   // Only if we had a session, so a failed login can't loop.
-  if (isUnauthorized && getToken()) {
-    store.dispatch(logOut()); // RequireAuth then redirects to /auth/login
-    void resetClientSession();
+  if (isUnauthorized && auth.getAccessToken() && operation.operationName !== 'RefreshToken' && operation.operationName !== "Login") {
+    return new Observable((observer) => {
+      auth.getValidAccessToken(true).then(() => {
+        forward(operation).subscribe(observer);
+      }).catch(() => {
+        store.dispatch(logOut());
+        void resetClientSession();
+        observer.error(new Error("Session expired"));
+      })
+    })
+    // store.dispatch(logOut()); // RequireAuth then redirects to /auth/login
+    // void resetClientSession();
   }
 });
 
 const httpLink = new HttpLink({
   uri: import.meta.env.VITE_API_URL,
+  credentials: "include",
   fetch: (uri, options) => {
     const headers = new Headers(options?.headers);
-    const token = getToken();
+    const token = auth.getAccessToken();
     if (token) headers.set("authorization", token);
     return fetch(uri, { ...options, headers });
   },
@@ -60,16 +73,30 @@ export const wsClient = createClient({
   lazy: true,
   keepAlive: 10_000,
   connectionParams: () => {
-    const token = getToken();
+    const token = auth.getAccessToken();
     return token ? { authorization: token } : {};
   },
   retryAttempts: Infinity,
-  shouldRetry: () => Boolean(getToken()),
+  shouldRetry: () => Boolean(auth.getAccessToken()),
+  on: {
+    closed: (event) => {
+      if((event as CloseEvent).code === 4401 && auth.getAccessToken()) {
+        auth.getValidAccessToken(true).catch(() => {
+          store.dispatch(logOut());
+          void resetClientSession();
+        });
+      }
+    }
+  }
 });
+
+auth.registerRefreshListener(() => {
+  wsClient.terminate();
+})
 
 const wsLink = new GraphQLWsLink(wsClient);
 
-const linkChain = split(
+const transportLink = split(
   ({ query }) => {
     const definition = getMainDefinition(query);
     return (
@@ -78,11 +105,11 @@ const linkChain = split(
     );
   },
   wsLink,
-  errorLink.concat(retryLink).concat(httpLink),
+  retryLink.concat(httpLink),
 );
 
 export const client = new ApolloClient({
-  link: linkChain,
+  link: errorLink.concat(transportLink),
   cache: new InMemoryCache(),
   name: "react-web-client", // Apollo Client v3 (use clientAwareness on v4)
   version: "1.0",

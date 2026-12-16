@@ -44,6 +44,9 @@ export default function ChatEditor({
         sender: {
           id: data.sendMessage.sender.id,
           name: data.sendMessage.sender.name,
+          profileImage: {
+            url: data.sendMessage.sender.profileImage?.url
+          }
         },
       };
       setMessages((prev) =>

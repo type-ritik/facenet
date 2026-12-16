@@ -72,6 +72,11 @@ const userSlice = createSlice({
       state.loading = false;
       state.error = "";
     },
+    tokenRefreshed: (state, action: PayloadAction<string>) => {
+      if(state.currentUser) {
+        state.currentUser.token = action.payload;
+      }
+    }
   },
 });
 
@@ -85,6 +90,7 @@ export const {
   logOut,
   profileUpdate,
   profileImageUpdate,
+  tokenRefreshed
 } = userSlice.actions;
 
 export default userSlice.reducer;
