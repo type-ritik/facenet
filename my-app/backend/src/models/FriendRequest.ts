@@ -1,5 +1,5 @@
 import { Request } from "@prisma/client";
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface IFriendRequest {
   id: string;
@@ -7,8 +7,8 @@ export interface IFriendRequest {
   receiverId: string;
   isAccepted: boolean;
   type: Request;
-  receiver: UserResponseDTO;
-  sender: UserResponseDTO;
+  receiver: IUserResponseDTO;
+  sender: IUserResponseDTO;
   requestedAt: Date;
   acceptedAt: Date;
 }

@@ -1,11 +1,11 @@
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface IFriendship {
   id: string;
   follower: string;
-  followers: UserResponseDTO;
+  followers: IUserResponseDTO;
   following: string;
-  followings: UserResponseDTO;
+  followings: IUserResponseDTO;
   createdAt: Date;
 }
 

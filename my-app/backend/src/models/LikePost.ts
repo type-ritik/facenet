@@ -1,5 +1,5 @@
 import { Post } from "@prisma/client";
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface ILikePost {
   id: string;
@@ -7,7 +7,7 @@ export interface ILikePost {
   postId: string;
   isLiked: boolean;
   createdAt: Date;
-  user: UserResponseDTO;
+  user: IUserResponseDTO;
   post: Post;
 }
 

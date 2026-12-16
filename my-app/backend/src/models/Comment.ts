@@ -1,5 +1,5 @@
 import { Post } from "@prisma/client";
-import { UserResponseDTO } from "./User";
+import { IUserResponseDTO } from "./User";
 
 export interface IComment {
   id: string;
@@ -7,7 +7,7 @@ export interface IComment {
   authorId: string;
   postId: string;
   createdAt: Date;
-  author: UserResponseDTO;
+  author: IUserResponseDTO;
   post: Post;
 }
 
