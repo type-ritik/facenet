@@ -70,7 +70,7 @@ function HeaderComponenet() {
     };
   }, []);
 
-  const name = "Facebook";
+  const name = "FaceNet";
 
   return (
     <>
