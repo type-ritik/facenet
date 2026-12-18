@@ -114,6 +114,22 @@ export const GET_ALL_USER_DATA = gql`
   }
 `;
 
+export const GET_NEW_USERS = gql`
+  query GetNewUsers($lastUserId: String) {
+    getNewUsers(lastUserId: $lastUserId) {
+      users {
+        id
+        name
+        profileImage {
+          url
+        }
+        createdAt
+      }
+      nextCursor
+    }
+  }
+`;
+
 export const useUpdateProfileImage = () => {
   const [updateProfileImage, {loading}] = useMutation(UPDATE_PROFILE_IMAGE);
   return {

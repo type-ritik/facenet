@@ -1,10 +1,12 @@
 import { Prisma } from "@prisma/client";
 import {
   CreateUserDTO,
+  IUserResponseDTO,
   ThirdPartyDTO,
   UpdateUserDTO,
   UpdateUserResponseDTO,
   UserAuthRecordDTO,
+  UserCursorPage,
   UserProfileResponseDTO,
   UserResponseDTO,
 } from "../models/User";
@@ -23,8 +25,25 @@ const AUTH_SELECT = {
 } satisfies Prisma.UserSelect;
 
 const MAX_SEARCH_RESULTS = 50;
+const DEFAULT_PAGE_SIZE = 5;
 
 export class UserRepository extends BaseRepository implements IUserRepository  {
+
+  private async paginate(where: Prisma.UserWhereInput, userId: string, cursor: string | undefined, limit: number): Promise<UserCursorPage<IUserResponseDTO>> {
+    const take = Math.min(Math.max(limit, 1), MAX_SEARCH_RESULTS);
+
+    const rows = await this.prisma.user.findMany({
+      where: {...where, NOT: {id: userId}},
+      select: {...PUBLIC_SELECT, bio: true},
+      orderBy: [{createdAt: "desc"}, {id: "desc"}],
+      take: take + 1,
+      ...(cursor ? {cursor: {id: cursor}, skip: 1}: {})
+    });
+
+    const hasMore = rows.length > take;
+    const users = hasMore ? rows.slice(0, take): rows;
+    return {users, nextCursor: hasMore ? users[users.length - 1].id : null};
+  }
 
   extractData(userId: string): Promise<UserProfileResponseDTO | null> {
     return this.run("extractData", () =>
@@ -36,6 +55,10 @@ export class UserRepository extends BaseRepository implements IUserRepository  {
     return this.run("findById", () =>
       this.prisma.user.findUnique({ where: { id }, select: PUBLIC_SELECT }),
     );
+  }
+
+  findPage(userId: string, lastUserId?: string, limit = DEFAULT_PAGE_SIZE): Promise<UserCursorPage<IUserResponseDTO>> {
+    return this.run("findUserPage", () =>  this.paginate({}, userId, lastUserId, limit));
   }
 
   findByEmail(email: string): Promise<UserAuthRecordDTO | null> {

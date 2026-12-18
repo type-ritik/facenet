@@ -1,9 +1,11 @@
 import {
   CreateUserDTO,
+  IUserResponseDTO,
   ThirdPartyDTO,
   UpdateUserDTO,
   UpdateUserResponseDTO,
   UserAuthRecordDTO,
+  UserCursorPage,
   UserProfileResponseDTO,
   UserResponseDTO,
 } from "../models/User";
@@ -16,6 +18,7 @@ export interface IUserRepository {
   findByEmail(email: string): Promise<UserAuthRecordDTO | null>;
   findByName(name: string, limit?: number): Promise<UserResponseDTO[]>;
   isEmailExists(email: string): Promise<boolean>;
+  findPage(userId: string, lastUserId?: string): Promise<UserCursorPage<IUserResponseDTO>>;
 
   // ---- Writes ----
   create(data: CreateUserDTO): Promise<UserResponseDTO>;
