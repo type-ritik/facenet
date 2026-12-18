@@ -36,6 +36,7 @@ export const typeDefs = gql`
     id: String
     name: String
     email: String
+    bio: String
     createdAt: String
     profileImage: ImagePayload
     status: String
@@ -53,6 +54,11 @@ export const typeDefs = gql`
   type ProfilePayload {
     name: String
     email: String
+  }
+
+  type UserPaginationPayload {
+    users: [User]
+    nextCursor: String
   }
 
   # Post Inputs
@@ -250,6 +256,8 @@ export const typeDefs = gql`
     getAllUserData: User
 
     searchUser(name: String!): [User]
+
+    getNewUsers(lastUserId: String): UserPaginationPayload
 
     # Post Query
     getPostsByUserId(userId: String!): PostPayload

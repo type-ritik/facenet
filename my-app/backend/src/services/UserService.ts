@@ -9,8 +9,8 @@ import { Mailer } from "../config/mailConfig";
 import { githubAccessToken, githubEmailInfo, githubProfileInfo, oAuth2Client } from "../config/oAuthConfig";
 import { PasswordEncoder } from "../config/PasswordEncoder";
 import {
-  AuthUserResponseDTO, UpdateUserDTO, UpdateUserResponseDTO,
-  UserAuthRecordDTO, UserProfileResponseDTO, UserResponseDTO,
+  AuthUserResponseDTO, IUserResponseDTO, UpdateUserDTO, UpdateUserResponseDTO,
+  UserAuthRecordDTO, UserCursorPage, UserProfileResponseDTO, UserResponseDTO,
 } from "../models/User";
 import { IUserRepository } from "../repositories/IUserRepository";
 import { JwtToken } from "../utils/JwtToken";
@@ -28,6 +28,7 @@ const OTP_FORMAT = /^\d{6}$/;
 const RESET_TOKEN_FORMAT = /^[a-f0-9]{64}$/;
 const GENERIC_OTP_ERROR = "Invalid or expired verification code.";
 const GENERIC_LOGIN_ERROR = "Invalid email or password.";
+const MAX_CURSOR_LENGTH = 64;
 
 export class UserService {
   /** Used to burn the same CPU time when the email doesn't exist (anti timing-enumeration). */
@@ -54,6 +55,14 @@ export class UserService {
     // TODO: derive `admin` from user.role once roles are finalised.
     return { user, token: this.jwtToken.generate({ id: user.id, admin: user.role === "USER" ? false : true }) };
   }
+
+  private cleanCursor(cursor: unknown): string | undefined {
+      if (cursor === undefined || cursor === null || cursor === "") return undefined;
+      if (typeof cursor !== "string" || cursor.length > MAX_CURSOR_LENGTH) {
+        throw new ValidationError("Invalid cursor.");
+      }
+      return cursor;
+    }
 
   /** Side-effect emails must not fail (or slow down) an operation that already succeeded. */
   private notify(label: string, task: Promise<unknown> | undefined): void {
@@ -143,6 +152,10 @@ export class UserService {
       throw new ValidationError("Search query must be 2-100 characters.");
     }
     return this.userRepository.findByName(query, 20);
+  }
+
+  public async retriveNewUsers(userId: string, lastUserId?: string | null): Promise<UserCursorPage<IUserResponseDTO>> {
+    return await this.userRepository.findPage(userId, this.cleanCursor(lastUserId));
   }
 
   // --------------------------------------------------------------- registration

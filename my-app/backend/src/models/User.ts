@@ -82,6 +82,11 @@ export type ThirdPartyDTO = {
   method: "github" | "google";
 };
 
+export type UserCursorPage<T> = {
+  users: T[];
+  nextCursor: string | null; // null = no more pages (was typed `string`, but returned null)
+};
+
 export const USER_SELECT = {
   id: true,
   name: true,

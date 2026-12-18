@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { InvitationRequestInterface } from "../utils/userInterfaces";
 import { useFetchListOfReceivedFriendRequest } from "../services/InvitationService";
 import toast from "react-hot-toast";
+import WhoIsOnFaceNet from "../components/Friends/WhoIsOnFaceNet";
 
 const TOAST_ID = "received-requests";
 
@@ -72,6 +73,10 @@ function NetworkPage() {
       </section>
 
       {/* <RecommendedFriend /> */}
+      <section
+      className="anim-rise" style={{"--i": 2} as React.CSSProperties}>
+          <WhoIsOnFaceNet onFollowChange={() => undefined} />
+      </section>
     </main>
   );
 }

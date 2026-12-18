@@ -38,6 +38,12 @@ export const resolvers = {
       return services.user.search(name);
     },
 
+    getNewUsers: async (parent: null, {lastUserId}, {user, services}: GraphQLContext) => {
+      if(!user.id) throw new Error("UNAUTHORIZED");
+
+      return services.user.retriveNewUsers(user.id, lastUserId);
+    },
+
     // Post Query
     getPostsByUserId: async (
       parent: null,
