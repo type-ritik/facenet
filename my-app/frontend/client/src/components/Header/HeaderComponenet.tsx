@@ -70,7 +70,7 @@ function HeaderComponenet() {
     };
   }, []);
 
-  const name = "Face-net";
+  const name = "FaceNet";
 
   return (
     <>
