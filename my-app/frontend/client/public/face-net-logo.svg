@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" role="img" aria-labelledby="title desc">
+  <title id="title">Face Net logo</title>
+  <desc id="desc">A connected community icon beside the Face Net wordmark.</desc>
+  <defs>
+    <linearGradient id="blueViolet" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#16C7F3"/>
+      <stop offset="52%" stop-color="#2875F5"/>
+      <stop offset="100%" stop-color="#9B45F5"/>
+    </linearGradient>
+    <linearGradient id="netText" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#16C7F3"/>
+      <stop offset="100%" stop-color="#9650F5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Network orbit -->
+  <path d="M45 174 C28 79 117 22 207 52 C270 73 290 136 257 194"
+        fill="none" stroke="url(#blueViolet)" stroke-width="10" stroke-linecap="round"/>
+  <path d="M54 191 C90 260 190 273 258 218"
+        fill="none" stroke="url(#blueViolet)" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="207" cy="52" r="11" fill="#19BFF0"/>
+  <circle cx="54" cy="191" r="9" fill="#9B45F5"/>
+
+  <!-- People -->
+  <circle cx="91" cy="116" r="25" fill="#8D4CF3"/>
+  <path d="M48 194 C49 162 66 146 91 146 C116 146 133 162 134 194 Z" fill="#754EF3"/>
+  <circle cx="164" cy="91" r="31" fill="#19B8F2"/>
+  <path d="M111 205 C113 164 132 139 164 139 C196 139 215 164 217 205 Z" fill="url(#blueViolet)"/>
+  <circle cx="237" cy="116" r="25" fill="#456DF4"/>
+  <path d="M194 194 C195 162 212 146 237 146 C262 146 279 162 280 194 Z" fill="#456DF4"/>
+  <path d="M48 194 H280" stroke="#111827" stroke-opacity=".0" stroke-width="1"/>
+
+  <!-- Wordmark -->
+  <text x="325" y="183" font-family="Inter, Arial, Helvetica, sans-serif"
+        font-size="112" font-weight="800" letter-spacing="-5" fill="#172033">Face</text>
+  <text x="590" y="183" font-family="Inter, Arial, Helvetica, sans-serif"
+        font-size="112" font-weight="800" letter-spacing="-5" fill="url(#netText)">Net</text>
+</svg>
