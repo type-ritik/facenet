@@ -16,7 +16,10 @@ export const resolvers = {
       inputs: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.user.requestForPasswordReset(user.id);
     },
 
@@ -25,7 +28,10 @@ export const resolvers = {
       inputs: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.user.retriveProfile(user.id);
     },
 
@@ -34,12 +40,22 @@ export const resolvers = {
       { name },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.user.search(name);
     },
 
-    getNewUsers: async (parent: null, {lastUserId}, {user, services}: GraphQLContext) => {
-      if(!user.id) throw new Error("UNAUTHORIZED");
+    getNewUsers: async (
+      parent: null,
+      { lastUserId },
+      { user, services }: GraphQLContext,
+    ) => {
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.user.retriveNewUsers(user.id, lastUserId);
     },
@@ -50,7 +66,10 @@ export const resolvers = {
       { userId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return await services.post.retriveEntirePostsOfAuthor(userId);
     },
@@ -60,7 +79,10 @@ export const resolvers = {
       { postId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.post.retrivePostByPostId(postId);
     },
@@ -70,7 +92,10 @@ export const resolvers = {
       { text },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.post.searchPost(text);
     },
@@ -93,7 +118,10 @@ export const resolvers = {
       inputs: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.friendRequest.fetchFriendRequestsById(user.id);
     },
@@ -103,7 +131,10 @@ export const resolvers = {
       inputs: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.friendRequest.fetchSentFriendRequestById(user.id);
     },
@@ -113,7 +144,10 @@ export const resolvers = {
       { name },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.friendRequest.fetchFriendRequestByName(name);
     },
 
@@ -123,7 +157,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.friendship.fetchUserFollowers(user.id);
     },
 
@@ -132,7 +169,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.friendship.fetchUserFollowings(user.id);
     },
@@ -142,7 +182,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.friendship.fetchFollowersCount(user.id);
     },
@@ -152,7 +195,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.friendship.fetchFollowingsCount(user.id);
     },
@@ -163,7 +209,10 @@ export const resolvers = {
       { chatRoomId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.message.fetchAllMessagesOfChatRoom(chatRoomId);
     },
 
@@ -173,7 +222,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.chatRoom.fetchUserChatRoomParticipants(user.id);
     },
@@ -184,7 +236,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.participant.fetchParticipantsRoomOfUser(user.id);
     },
 
@@ -193,7 +248,10 @@ export const resolvers = {
       { chatRoomId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.participant.fetchParticipantData(chatRoomId, user.id);
     },
 
@@ -202,7 +260,10 @@ export const resolvers = {
       { name },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.participant.searchParticipant(name);
     },
 
@@ -212,7 +273,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.notification.getAllNotificationOfUser(user.id);
     },
@@ -222,7 +286,10 @@ export const resolvers = {
       { type },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.notification.searchNotification(type);
     },
@@ -233,7 +300,10 @@ export const resolvers = {
       { id },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.comment.fetchCommentOf(id);
     },
@@ -243,7 +313,10 @@ export const resolvers = {
       { postId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.comment.fetchCommentsOfPost(postId);
     },
@@ -254,7 +327,10 @@ export const resolvers = {
       { postId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.likePost.fetchAllLikesOfPost(postId);
     },
@@ -264,7 +340,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.likePost.fetchAllLikeByUser(user.id);
     },
@@ -274,7 +353,10 @@ export const resolvers = {
       { postId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.likePost.fetchPostLikesCount(postId);
     },
@@ -285,7 +367,10 @@ export const resolvers = {
       { id },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.image.fetchImageById(id);
     },
@@ -295,7 +380,10 @@ export const resolvers = {
       input: null,
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.image.fetchImagesOfUser(user.id);
     },
@@ -361,7 +449,10 @@ export const resolvers = {
       { input },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.user.updateProfile({ ...input, id: user.id });
     },
@@ -414,7 +505,10 @@ export const resolvers = {
       { input },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return await services.post.createPost(user.id, input);
     },
@@ -424,7 +518,10 @@ export const resolvers = {
       { input },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.post.updatePost(input.id, user.id, input);
     },
@@ -449,7 +546,10 @@ export const resolvers = {
       { requestId, response },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.friendRequest.interpretFriendRequestResponse(
         requestId,
@@ -463,7 +563,10 @@ export const resolvers = {
       { content, chatRoomId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.message.sendMessage(content, user.id, chatRoomId);
     },
 
@@ -472,7 +575,10 @@ export const resolvers = {
       { id, content, chatRoomId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.message.editMessage(id, content, user.id, chatRoomId);
     },
 
@@ -482,7 +588,10 @@ export const resolvers = {
       { receiverId },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
       return services.chatRoom.createChatRoom(user.id, receiverId);
     },
 
@@ -492,7 +601,10 @@ export const resolvers = {
       { id },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.notification.deleteNotification(id);
     },
@@ -503,7 +615,10 @@ export const resolvers = {
       { postId, comment },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.comment.createComment({
         postId,
@@ -517,7 +632,10 @@ export const resolvers = {
       { id, comment },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.comment.editComment({ id, comment });
     },
@@ -527,7 +645,10 @@ export const resolvers = {
       { id },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.comment.deleteComment(id);
     },
@@ -538,7 +659,10 @@ export const resolvers = {
       { postId, isLiked },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.likePost.likeIt({ userId: user.id, isLiked, postId });
     },
@@ -548,7 +672,10 @@ export const resolvers = {
       { id, isLiked },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.likePost.alterLike({ id, isLiked });
     },
@@ -558,7 +685,10 @@ export const resolvers = {
       { id },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.likePost.removeLike(id);
     },
@@ -569,7 +699,10 @@ export const resolvers = {
       { image },
       { user, services }: GraphQLContext,
     ) => {
-      if (!user.id) throw new Error("Unauthorized Entity");
+      if (!user.id)
+        throw new GraphQLError("Authentication required", {
+          extensions: { code: "UNAUTHENTICATED" },
+        });
 
       return services.image.uploadImage(user.id, image);
     },
