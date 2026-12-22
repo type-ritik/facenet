@@ -33,7 +33,17 @@ export class UserRepository extends BaseRepository implements IUserRepository  {
     const take = Math.min(Math.max(limit, 1), MAX_SEARCH_RESULTS);
 
     const rows = await this.prisma.user.findMany({
-      where: {...where, NOT: {id: userId}},
+      where: {AND: [
+        where, {id: {not: userId}},
+        {
+          FriendRequestSent: {
+            none: {
+              OR: [{senderId: userId}, {receiverId: userId}],
+              isAccepted: true,
+            }
+          }
+        }
+      ]},
       select: {...PUBLIC_SELECT, bio: true},
       orderBy: [{createdAt: "desc"}, {id: "desc"}],
       take: take + 1,
